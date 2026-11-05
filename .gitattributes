@@ -1,0 +1,7 @@
+# Chuẩn hóa xuống dòng giữa Windows, macOS, Linux
+* text=auto
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary

@@ -1,0 +1,38 @@
+# ===== PlatformIO =====
+.pio/
+**/.vscode/*
+!/.vscode/extensions.json
+
+# ===== Bí mật – KHÔNG BAO GIỜ commit =====
+config.h
+.env
+*.env
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ===== Gateway: dữ liệu sinh ra khi chạy =====
+gateway/snapshots/
+gateway/logs/
+*.db
+*.sqlite
+
+# ===== AI: dữ liệu thô và trọng số lớn (để trên Drive chung) =====
+ai/data/raw/
+ai/data/processed/
+*.pt
+*.onnx
+
+# ===== Video và file lớn (để trên Drive chung) =====
+*.mp4
+*.mov
+*.avi
+*.mkv
+
+# ===== Hệ điều hành =====
+.DS_Store
+Thumbs.db
+desktop.ini

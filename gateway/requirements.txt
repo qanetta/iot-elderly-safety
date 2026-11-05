@@ -1,0 +1,7 @@
+# Sau khi cài xong và chạy ổn, Người 3 chạy `pip freeze` để ghim phiên bản cụ thể
+pyserial>=3.5
+paho-mqtt>=2.0
+python-dotenv>=1.0
+flask>=3.0
+opencv-python>=4.8
+ultralytics>=8.0
