@@ -55,7 +55,7 @@ def main() -> None:
                         "activity": random.choice(["walk", "sit", "lie", "fall"]),
                         "fall": random.choice([0, 1]),
                         "sos": random.choice([0, 1]),
-                        "fall_conf": random.randint(0, 100),
+                        "fall_conf": round(random.uniform(0,1), 2),
                         "battery": random.randint(0, 100),
                     }
                 ]
