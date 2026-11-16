@@ -3,7 +3,7 @@
     { "name": "Repo (gốc)", "path": "." },
     { "name": "Thiết bị đeo", "path": "firmware/wearable" },
     { "name": "Bridge", "path": "firmware/bridge" },
-    { "name": "Node phòng", "path": "firmware/room_node" },
+    { "name": "Trạm báo động", "path": "firmware/room_node" },
     { "name": "Gateway", "path": "gateway" }
   ],
   "settings": {
