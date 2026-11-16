@@ -17,6 +17,7 @@ venv/
 # ===== Gateway: dữ liệu sinh ra khi chạy =====
 gateway/snapshots/
 gateway/logs/
+gateway/clips/
 *.db
 *.sqlite
 

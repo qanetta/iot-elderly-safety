@@ -1,4 +1,6 @@
-# Sau khi cài xong và chạy ổn, Người 3 chạy `pip freeze` để ghim phiên bản cụ thể
+# Python 3.11. Người 3: sau khi Gateway chạy ổn trong venv, ghim phiên bản (==) cho 6 gói dưới đây:
+#   pip freeze | Select-String "pyserial|paho-mqtt|python-dotenv|Flask|opencv-python|ultralytics"
+# PyTorch bản CUDA (nếu máy có GPU NVIDIA) cài riêng theo pytorch.org, không ghi ở đây.
 pyserial>=3.5
 paho-mqtt>=2.0
 python-dotenv>=1.0

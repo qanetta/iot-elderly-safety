@@ -25,3 +25,44 @@ python main.py
 ## Tên thiết bị trên CoreIOT
 
 `Gateway-Home` (thiết bị kiểu Gateway), `Wearable-W01`, `Room-R01`, `Camera-C01`, `Kitchen-K01` (D).
+
+## Cấu trúc
+
+```
+gateway/
+├── main.py              # điểm chạy Gateway THẬT: đọc cấu hình, khởi động các phần, vòng lặp chính
+├── config.py            # đọc .env thành hằng số
+├── serial_bridge.py     # đọc dòng JSON từ Bridge (bỏ dòng '#'), ghi lệnh JSON xuống Bridge
+├── coreiot_client.py    # MQTT Gateway API: connect, telemetry, rpc, shared attribute
+├── handlers/            # mỗi loại thiết bị một file: gói từ Bridge -> telemetry CoreIOT
+│   ├── wearable.py
+│   ├── room.py
+│   └── camera.py
+├── vision/              # YOLO-pose + luật ngã
+├── alert/               # máy trạng thái cảnh báo (chờ 30 s, mức 1, mức 2), speaker.py (loa)
+├── web/                 # Flask: trang Giám sát (T10), templates/, static/; web/events/ là trang Sự kiện (N06)
+├── storage.py           # SQLite: lưu tạm khi mất mạng, nhật ký sự kiện
+├── assets/audio/        # file âm thanh nhỏ cho loa hỏi thăm
+├── tools/               # script phụ chạy riêng: fake_telemetry.py (CV12), gửi RPC thử...
+├── experiments/         # thử nghiệm độc lập, mỗi thử nghiệm một thư mục có README (yolo_pose_test/ – CV13)
+├── .env.example
+└── requirements.txt
+```
+
+- `main.py` chỉ chứa luồng chạy thật. Code giả lập để ở `tools/`, thử nghiệm để ở `experiments/`.
+- Mọi telemetry đi qua `coreiot_client.py`, đúng định dạng `{"<Thiết bị>": [{"ts": <ms>, "values": {...}}]}`;
+  trước telemetry đầu tiên của một thiết bị phải gửi `v1/gateway/connect`.
+- Web app không tải tài nguyên từ CDN. Snapshot, clip, log, file `.db` nằm trong thư mục đã ignore.
+
+## Hàm giao tiếp giữa các phần
+
+Dự kiến, Người 3 chốt và cập nhật bảng này trước khi người khác (ví dụ người làm N06) gọi.
+
+| Module | Hàm | Ý nghĩa |
+| --- | --- | --- |
+| `serial_bridge` | `read_packets() -> Iterator[dict]` | Từng gói JSON từ Bridge (đã bỏ dòng `#`) |
+| `serial_bridge` | `send_command(to, method, params)` | Ghi `{"to":..,"method":..,"params":..}` xuống Bridge |
+| `coreiot_client` | `connect_device(device, device_type)` | `v1/gateway/connect` |
+| `coreiot_client` | `send_telemetry(device, values, ts=None)` | `v1/gateway/telemetry`, tự gắn `ts` nếu thiếu |
+| `coreiot_client` | `on_rpc(callback)` | `callback(device, method, params) -> result` |
+| `coreiot_client` | `on_shared_attributes(callback)` | `callback(attrs)` khi `alert_wait_ok_sec`, `escalate_sec` đổi |
