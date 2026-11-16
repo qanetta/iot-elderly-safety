@@ -1,4 +1,4 @@
-# AI – Người 1 (TinyML), Người 3 (YOLO-pose)
+# AI – Người 1 (TinyML)
 
 ```
 ai/
@@ -17,4 +17,5 @@ ai/
 
 ## YOLO-pose trên Gateway (T09)
 
-Dùng model pose huấn luyện sẵn; trọng số tự tải về khi chạy, không commit (`*.pt` đã ignore).
+Phần YOLO-pose (Người 3) nằm trong `gateway/vision/` và `gateway/experiments/`, không đặt ở `ai/`.
+Trọng số tự tải về khi chạy, không commit (`*.pt` đã ignore).
