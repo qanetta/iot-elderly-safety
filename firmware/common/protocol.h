@@ -1,6 +1,6 @@
 #pragma once
 // ============================================================================
-// QUY ƯỚC GÓI TIN DÙNG CHUNG – thiết bị đeo, Bridge, Node phòng, Node bếp.
+// QUY ƯỚC GÓI TIN DÙNG CHUNG – thiết bị đeo, Bridge, trạm báo động (Room), Node bếp.
 // Đổi bất kỳ giá trị nào ở đây: báo cả nhóm và cập nhật sổ tay TRƯỚC khi sửa.
 // Bridge chuyển các struct dưới đây thành MỘT DÒNG JSON trên USB serial
 // với đúng tên khóa trong comment (khớp telemetry keys trên CoreIOT).
@@ -46,10 +46,12 @@ typedef struct __attribute__((packed)) {
   uint8_t activity;   // "activity"
   uint8_t fall;       // "fall"       0/1
   float   fall_conf;  // "fall_conf"  0..1
-  uint8_t battery;    // "battery"    %
+  uint8_t battery;    // "battery"    % pin thật (LiPo, đo qua cầu chia áp)
   uint8_t sos;        // "sos"        0/1
 } WearablePacket;
 
+// Trạm báo động (Room-R01).
+// temp, hum, motion, door là mở rộng F04: hiện tạm gửi 0, Gateway chưa đẩy lên CoreIOT.
 typedef struct __attribute__((packed)) {
   PacketHeader hdr;
   float   temp;        // "temp"  °C
