@@ -6,22 +6,186 @@
 #endif
 #include "protocol.h"
 
-// Thiết bị đeo (Wearable-W01, ESP32-C3 SuperMini) – Người 1
-// Việc cần làm (xem firmware/wearable/README.md, tính năng F01–F03):
-//  1. Đọc MPU6050 ở SAMPLE_RATE_HZ (Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL))       CV16
-//  2. DATA_FORWARDER_MODE = 1: in "ax,ay,az" mỗi dòng cho Edge Impulse            CV16
-//  3. Chạy model TinyML (thư viện export đặt trong lib/)                          CV19
-//  4. Gửi WearablePacket qua BLE notify mỗi HEARTBEAT_INTERVAL_MS và ngay khi ngã,
-//     chờ AckPacket, gửi lại nếu chưa có ACK                                       CV30
-//  5. Nút SOS giữ SOS_HOLD_MS: gửi ngay với sos = 1                               CV30
-//  6. Đo % pin qua PIN_BATTERY, gửi trong trường battery                          CV30
+#include "battery.h"
+#include "ble_link.h"
+#include "imu.h"
+#include "sos_button.h"
+#include "tinyml_infer.h"
+
+// Thiết bị đeo (Wearable-W01, ESP32-C3 SuperMini) – Người 1 (CV16, CV19, CV30)
+
+namespace {
+constexpr uint32_t SAMPLE_PERIOD_US = 1000000UL / SAMPLE_RATE_HZ;
+constexpr uint32_t FALL_COOLDOWN_MS = 3000;
+constexpr uint8_t HEARTBEAT_MAX_RETRIES = 3;
+constexpr uint8_t ALERT_MAX_RETRIES = 10;
+
+uint32_t g_lastSampleUs = 0;
+uint32_t g_lastHeartbeatMs = 0;
+uint32_t g_lastFallAlertMs = 0;
+uint32_t g_lastImuWarnMs = 0;
+
+uint8_t g_currentActivity = ACT_WALK;
+float g_lastFallConf = 0.0f;
+
+// Bộ đệm đọc lệnh thử nghiệm qua Serial khi DATA_FORWARDER_MODE == 0
+String g_serialCmdBuf;
+
+void handleSerialCommand(const String& cmd) {
+  if (cmd == "help") {
+    Serial.println("# Lenh thu nghiem: status | fall | sos | walk");
+    return;
+  }
+  if (cmd == "status") {
+    float vbat = 0.0f;
+    const uint8_t pct = batteryReadPercent(&vbat);
+    Serial.printf("# [STATUS] imu=%s ble=%s bat=%u%% (%.2fV) act=%u\n",
+                  imuIsReady() ? "OK" : "OFF",
+                  bleIsConnected() ? "CONNECTED" : "ADV",
+                  pct,
+                  vbat,
+                  g_currentActivity);
+    return;
+  }
+  if (cmd == "sos") {
+    const uint8_t pct = batteryReadPercent();
+    Serial.println("# [TEST] Gia lap nhan giu nut SOS -> gui BLE");
+    bleSendEvent(g_currentActivity, 0, g_lastFallConf, pct, 1, ALERT_MAX_RETRIES);
+    return;
+  }
+  if (cmd == "fall") {
+    const uint8_t pct = batteryReadPercent();
+    g_currentActivity = ACT_FALL;
+    g_lastFallConf = 0.95f;
+    Serial.println("# [TEST] Gia lap phat hien nga -> gui BLE");
+    bleSendEvent(ACT_FALL, 1, g_lastFallConf, pct, 0, ALERT_MAX_RETRIES);
+    return;
+  }
+  if (cmd == "walk") {
+    const uint8_t pct = batteryReadPercent();
+    g_currentActivity = ACT_WALK;
+    g_lastFallConf = 0.05f;
+    Serial.println("# [TEST] Gia lap trang thai walk -> gui BLE");
+    bleSendEvent(ACT_WALK, 0, g_lastFallConf, pct, 0, HEARTBEAT_MAX_RETRIES);
+    return;
+  }
+  Serial.printf("# Lenh khong hop le '%s' (go 'help' de xem)\n", cmd.c_str());
+}
+
+void pollSerialCommands() {
+  while (Serial.available() > 0) {
+    const char c = static_cast<char>(Serial.read());
+    if (c == '\r') {
+      continue;
+    }
+    if (c == '\n') {
+      g_serialCmdBuf.trim();
+      if (g_serialCmdBuf.length() > 0) {
+        handleSerialCommand(g_serialCmdBuf);
+      }
+      g_serialCmdBuf = "";
+    } else if (g_serialCmdBuf.length() < 64) {
+      g_serialCmdBuf += c;
+    }
+  }
+}
+}  // namespace
 
 void setup() {
   Serial.begin(115200);
   delay(1000);
-  Serial.printf("# Wearable %s khoi dong, protocol v%d\n", NODE_ID, PROTOCOL_VERSION);
+  Serial.printf("# Wearable %s khoi dong, protocol v%d, mode=%s\n",
+                NODE_ID,
+                PROTOCOL_VERSION,
+                DATA_FORWARDER_MODE ? "DATA_FORWARDER" : "BLE_INFER");
+
+  imuInit();
+
+#if !DATA_FORWARDER_MODE
+  sosButtonInit();
+  batteryInit();
+  tinymlInit();
+  bleInit();
+  Serial.println("# Go 'help' trong Serial Monitor de test BLE truoc khi dau du cam bien");
+#endif
+
+  g_lastSampleUs = micros();
+  g_lastHeartbeatMs = millis();
+  g_lastImuWarnMs = millis();
 }
 
 void loop() {
-  delay(1000);
+  const uint32_t nowUs = micros();
+  const uint32_t nowMs = millis();
+
+#if DATA_FORWARDER_MODE
+  // Chế độ thu dữ liệu 50 Hz cho Edge Impulse (ax,ay,az theo đơn vị g)
+  if (static_cast<uint32_t>(nowUs - g_lastSampleUs) >= SAMPLE_PERIOD_US) {
+    g_lastSampleUs += SAMPLE_PERIOD_US;
+    // Bắt kịp nếu bị trễ quá nhiều chu kỳ
+    if (static_cast<uint32_t>(nowUs - g_lastSampleUs) >= SAMPLE_PERIOD_US * 4) {
+      g_lastSampleUs = nowUs;
+    }
+
+    float ax = 0.0f;
+    float ay = 0.0f;
+    float az = 0.0f;
+    if (imuReadAccelG(ax, ay, az)) {
+      Serial.printf("%.4f,%.4f,%.4f\n", ax, ay, az);
+    } else if (nowMs - g_lastImuWarnMs >= 5000) {
+      g_lastImuWarnMs = nowMs;
+      Serial.println("# [DATA_FORWARDER] Cho ket noi MPU6050 tai I2C 0x68...");
+    }
+  }
+#else
+  bleLoop();
+  pollSerialCommands();
+
+  // 1. Nút SOS giữ >= SOS_HOLD_MS -> gửi cảnh báo tức thì
+  if (sosButtonPoll()) {
+    const uint8_t bat = batteryReadPercent();
+    Serial.println("# [SOS] Da giu nut du 2s -> gui canh bao SOS");
+    bleSendEvent(g_currentActivity, 0, g_lastFallConf, bat, 1, ALERT_MAX_RETRIES);
+    g_lastHeartbeatMs = nowMs;
+  }
+
+  // 2. Lấy mẫu IMU 50 Hz và đẩy qua TinyML
+  if (static_cast<uint32_t>(nowUs - g_lastSampleUs) >= SAMPLE_PERIOD_US) {
+    g_lastSampleUs += SAMPLE_PERIOD_US;
+    if (static_cast<uint32_t>(nowUs - g_lastSampleUs) >= SAMPLE_PERIOD_US * 4) {
+      g_lastSampleUs = nowUs;
+    }
+
+    float ax = 0.0f;
+    float ay = 0.0f;
+    float az = 0.0f;
+    if (imuReadAccelG(ax, ay, az)) {
+      uint8_t act = ACT_WALK;
+      float fallConf = 0.0f;
+      uint32_t inferUs = 0;
+      if (tinymlPushSample(ax, ay, az, act, fallConf, inferUs)) {
+        g_currentActivity = act;
+        g_lastFallConf = fallConf;
+
+        const bool isFall = (act == ACT_FALL && fallConf >= FALL_CONF_THRESHOLD);
+        if (isFall && (nowMs - g_lastFallAlertMs >= FALL_COOLDOWN_MS)) {
+          g_lastFallAlertMs = nowMs;
+          const uint8_t bat = batteryReadPercent();
+          Serial.printf("# [TinyML] Phat hien NGA! conf=%.2f infer=%lu us\n",
+                        fallConf,
+                        static_cast<unsigned long>(inferUs));
+          bleSendEvent(ACT_FALL, 1, fallConf, bat, 0, ALERT_MAX_RETRIES);
+          g_lastHeartbeatMs = nowMs;
+        }
+      }
+    }
+  }
+
+  // 3. Nhịp tín hiệu định kỳ mỗi HEARTBEAT_INTERVAL_MS (10 s)
+  if (nowMs - g_lastHeartbeatMs >= HEARTBEAT_INTERVAL_MS) {
+    g_lastHeartbeatMs = nowMs;
+    const uint8_t bat = batteryReadPercent();
+    bleSendEvent(g_currentActivity, 0, g_lastFallConf, bat, 0, HEARTBEAT_MAX_RETRIES);
+  }
+#endif
 }

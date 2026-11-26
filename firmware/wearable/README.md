@@ -32,13 +32,14 @@ Tránh GPIO 2, 8, 9 (khởi động, LED, BOOT) và 18, 19 (USB).
 ## Thu dữ liệu cho Edge Impulse
 
 1. Đặt `DATA_FORWARDER_MODE 1` trong `config.h`, nạp lại.
-2. Đóng serial monitor, chạy `edge-impulse-data-forwarder`, chọn project và đặt tên trục `ax,ay,az`.
+2. Đóng serial monitor, thu 50 Hz (dữ liệu xuất `ax,ay,az` theo đơn vị `g`) bằng `edge-impulse-data-forwarder` hoặc script Python lưu CSV vào `ai/data/raw/` để upload lên Edge Impulse Studio.
 3. Gán nhãn: `walk`, `sit`, `lie`, `fall`. Ghi từng đợt thu vào `ai/data/README.md`.
 
-## BLE
+## BLE & Kiểm thử nhanh trước khi ghép mạch
 
-Tên, service, characteristic UUID lấy từ `firmware/common/protocol.h` (không ghi cứng trong code).
-Gửi `WearablePacket` mỗi `HEARTBEAT_INTERVAL_MS` và ngay khi ngã hoặc SOS.
+- Tên, service, characteristic UUID lấy từ `firmware/common/protocol.h` (không ghi cứng trong code).
+- Đặt `DATA_FORWARDER_MODE 0` trong `config.h` và nạp lên ESP32-C3 SuperMini.
+- Nếu chưa đấu xong MPU6050 hoặc nút SOS, firmware vẫn chạy BLE bình thường: mở Serial Monitor (`115200`), gõ `status`, `fall`, `sos`, `walk` để giả lập và kiểm tra gói `WearablePacket` / `AckPacket` bằng app **nRF Connect** trên điện thoại (gửi `HEARTBEAT_INTERVAL_MS` mỗi 10 s và retry khi chưa có ACK).
 
 ## Model
 
