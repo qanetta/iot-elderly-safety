@@ -93,7 +93,11 @@ void pollSerialCommands() {
 
 void setup() {
   Serial.begin(115200);
-  delay(1000);
+  // Chờ USB CDC sẵn sàng tối đa 4 s để không mất log khởi động (vẫn tự chạy tiếp khi dùng pin)
+  while (!Serial && millis() < 4000) {
+    delay(50);
+  }
+  delay(200);
   Serial.printf("# Wearable %s khoi dong, protocol v%d, mode=%s\n",
                 NODE_ID,
                 PROTOCOL_VERSION,

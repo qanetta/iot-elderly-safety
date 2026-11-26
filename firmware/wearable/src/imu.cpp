@@ -8,10 +8,10 @@
 #endif
 
 #ifndef PIN_I2C_SDA
-#define PIN_I2C_SDA 6
+#define PIN_I2C_SDA 8
 #endif
 #ifndef PIN_I2C_SCL
-#define PIN_I2C_SCL 7
+#define PIN_I2C_SCL 9
 #endif
 
 namespace {
@@ -56,7 +56,7 @@ bool readRegs(uint8_t startReg, uint8_t* buf, size_t len) {
 
 bool imuInit() {
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
-  Wire.setClock(400000);
+  Wire.setClock(100000);  // 100 kHz ổn định hơn khi đi dây breadboard
 
   uint8_t whoAmI = 0;
   if (!readRegs(REG_WHO_AM_I, &whoAmI, 1) || whoAmI == 0x00 || whoAmI == 0xFF) {
@@ -66,8 +66,8 @@ bool imuInit() {
     return false;
   }
 
-  // Đánh thức cảm biến (xóa bit SLEEP), chọn xung nội 8 MHz / PLL X
-  bool ok = writeReg(REG_PWR_MGMT_1, 0x01);
+  // Đánh thức cảm biến (xóa bit SLEEP, dùng xung nội giống cấu hình đã test trên board thật)
+  bool ok = writeReg(REG_PWR_MGMT_1, 0x00);
   // Bật bộ lọc thông thấp DLPF ~21 Hz (phù hợp lấy mẫu 50 Hz, tránh aliasing)
   ok = ok && writeReg(REG_CONFIG, 0x04);
   // 1000 Hz / (1 + 19) = 50 Hz

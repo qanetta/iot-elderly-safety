@@ -15,11 +15,11 @@ pio device monitor -p COMx -b 115200
 Nạp không được: giữ BOOT, bấm RESET, thả BOOT rồi nạp lại.
 **Tắt công tắc pin trước khi cắm USB** vào SuperMini.
 
-## Sơ đồ đấu nối (gợi ý, xác nhận trên board thật)
+## Sơ đồ đấu nối (đã xác nhận trên board thật)
 
 | Từ | Tới | Ghi chú |
 | --- | --- | --- |
-| GPIO6 / GPIO7 | SDA / SCL MPU6050 | `Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL)`; I2C scan thấy `0x68` |
+| GPIO8 / GPIO9 | SDA / SCL MPU6050 | `Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL)` (I2C mặc định SuperMini); I2C scan thấy `0x68` |
 | 3V3, GND | VCC, GND MPU6050 | |
 | GPIO10 | Nút SOS, chân còn lại nối GND | `INPUT_PULLUP`, giữ `SOS_HOLD_MS` (2 s) mới tính |
 | Pin LiPo | B+ / B− của TP4056 | Đo cực tính pin trước khi nối |
@@ -27,7 +27,7 @@ Nạp không được: giữ BOOT, bấm RESET, thả BOOT rồi nạp lại.
 | OUT− TP4056 | GND SuperMini | |
 | OUT+ → 100 kΩ → GPIO3 → 100 kΩ → GND | | Cầu chia áp đo % pin (`battery`) |
 
-Tránh GPIO 2, 8, 9 (khởi động, LED, BOOT) và 18, 19 (USB).
+Tránh GPIO 2 (khởi động) và 18, 19 (USB). Ghi chú: GPIO8/GPIO9 là I2C mặc định của ESP32-C3 SuperMini (đã test chạy thật với GY-521).
 
 ## Thu dữ liệu cho Edge Impulse
 
