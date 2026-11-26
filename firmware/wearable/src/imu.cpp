@@ -66,7 +66,7 @@ bool imuInit() {
     return false;
   }
 
-  // Đánh thức cảm biến (xóa bit SLEEP, dùng xung nội giống cấu hình đã test trên board thật)
+  // Đánh thức cảm biến (xóa bit SLEEP, dùng xung nội)
   bool ok = writeReg(REG_PWR_MGMT_1, 0x00);
   // Bật bộ lọc thông thấp DLPF ~21 Hz (phù hợp lấy mẫu 50 Hz, tránh aliasing)
   ok = ok && writeReg(REG_CONFIG, 0x04);

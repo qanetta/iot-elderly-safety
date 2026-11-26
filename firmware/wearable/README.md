@@ -15,7 +15,7 @@ pio device monitor -p COMx -b 115200
 Nạp không được: giữ BOOT, bấm RESET, thả BOOT rồi nạp lại.
 **Tắt công tắc pin trước khi cắm USB** vào SuperMini.
 
-## Sơ đồ đấu nối (đã xác nhận trên board thật)
+## Sơ đồ đấu nối
 
 | Từ | Tới | Ghi chú |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ Nạp không được: giữ BOOT, bấm RESET, thả BOOT rồi nạp lại.
 | OUT− TP4056 | GND SuperMini | |
 | OUT+ → 100 kΩ → GPIO3 → 100 kΩ → GND | | Cầu chia áp đo % pin (`battery`) |
 
-Tránh GPIO 2 (khởi động) và 18, 19 (USB). Ghi chú: GPIO8/GPIO9 là I2C mặc định của ESP32-C3 SuperMini (đã test chạy thật với GY-521).
+Tránh GPIO 2 (khởi động) và 18, 19 (USB). Ghi chú: GPIO8/GPIO9 là I2C mặc định của ESP32-C3 SuperMini.
 
 ## Thu dữ liệu cho Edge Impulse
 
