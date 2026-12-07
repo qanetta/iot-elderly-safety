@@ -13,10 +13,8 @@
 // Ngưỡng tin cậy để báo ngã
 #define FALL_CONF_THRESHOLD 0.80f
 
-// ---- Chân trên ESP32-C3 SuperMini (gợi ý – Người 1 xác nhận trên board thật) ----
-// Tránh GPIO 2, 8, 9 (khởi động, LED trên board, nút BOOT) và 18, 19 (USB)
-#define PIN_I2C_SDA 6            // MPU6050 SDA
-#define PIN_I2C_SCL 7            // MPU6050 SCL
+#define PIN_I2C_SDA 8            // MPU6050 SDA 
+#define PIN_I2C_SCL 9            // MPU6050 SCL
 #define PIN_SOS     10           // nút SOS, chân còn lại nối GND (INPUT_PULLUP)
 #define PIN_BATTERY 3            // ADC, cầu chia áp 2 x 100 kΩ từ OUT+ của TP4056
 
