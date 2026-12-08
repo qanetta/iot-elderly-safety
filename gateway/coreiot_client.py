@@ -94,7 +94,6 @@ class CoreIotClient:
         client = mqtt.Client(
             mqtt.CallbackAPIVersion.VERSION2,
             client_id=self.client_id,
-            clean_start=clean_start,
         )
         client.username_pw_set(self.token)
         client.reconnect_delay_set(min_delay=1, max_delay=12)

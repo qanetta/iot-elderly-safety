@@ -15,6 +15,7 @@ from typing import Iterator, Dict, Any, Optional
 import config
 from serial_bridge import read_packets, send_command as serial_send_command
 from coreiot_client import (
+    connect,
     connect_device,
     send_telemetry,
     on_rpc,
@@ -24,9 +25,9 @@ from handlers.room import handle_room_packet
 from handlers.wearable import handle_wearable_packet
 from handlers.camera import handle_camera_packet
 from storage import init_db, save_telemetry, save_event, flush_pending
-from alert import AlertManager
-from vision import VisionProcessor
-from web import run_web
+from alert import alert_manager
+from vision import vision_processor
+from web import run_web, update_device_state
 
 logging.basicConfig(
     level=logging.INFO,
@@ -40,8 +41,6 @@ DEVICE_TYPES = {
     "camera": "Camera",
 }
 
-alert_manager = AlertManager()
-vision_processor = VisionProcessor()
 db_initialized = False
 
 
@@ -110,6 +109,7 @@ def process_packet(packet: Dict[str, Any]) -> None:
             payload = {"ts": ts, "values": telemetry}
             send_telemetry(device_id, payload)
             save_telemetry(device_id, payload)
+            update_device_state(device_id, payload)
             logger.debug(f"Telemetry sent: {device_id} -> {telemetry}")
 
             if ptype == "wearable" and telemetry.get("fall"):
@@ -125,8 +125,13 @@ def process_packet(packet: Dict[str, Any]) -> None:
 def serial_loop() -> None:
     """Vòng lặp đọc serial từ Bridge."""
     logger.info("Starting serial reader loop")
-    for packet in read_packets():
-        process_packet(packet)
+    while True:
+        try:
+            for packet in read_packets():
+                process_packet(packet)
+        except Exception as e:
+            logger.error(f"Serial error: {e}, retrying in 5s...")
+            time.sleep(5)
 
 
 def vision_loop() -> None:
@@ -155,6 +160,12 @@ def main() -> None:
     logger.info(
         f"Gateway khoi dong: Bridge={config.SERIAL_PORT}, CoreIOT={config.COREIOT_HOST}:{config.COREIOT_PORT}"
     )
+
+    # Khởi tạo DB sớm
+    init_db()
+
+    # Kết nối MQTT trước khi đăng ký thiết bị
+    connect()
 
     on_rpc(handle_rpc)
     on_shared_attributes(handle_shared_attributes)
