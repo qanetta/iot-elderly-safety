@@ -49,7 +49,7 @@ def setup_coreiot() -> None:
     for device_id, device_type in [
         ("Gateway-Home", "Gateway"),
         ("Wearable-W01", "Wearable"),
-        ("ROOM-R01", "Room"),
+        ("Room-R01", "Room"),
         ("Camera-C01", "Camera"),
     ]:
         try:
@@ -106,11 +106,15 @@ def process_packet(packet: Dict[str, Any]) -> None:
             telemetry = {}
 
         if telemetry:
-            payload = {"ts": ts, "values": telemetry}
-            send_telemetry(device_id, payload)
-            save_telemetry(device_id, payload)
-            update_device_state(device_id, payload)
-            logger.debug(f"Telemetry sent: {device_id} -> {telemetry}")
+            try:
+                send_telemetry(device_id, telemetry, ts=ts)
+                update_device_state(device_id, {"ts": ts, "values": telemetry})
+                logger.debug(f"Telemetry sent: {device_id} -> {telemetry}")
+            except Exception as e:
+                logger.error(f"Send failed, saving pending: {e}")
+                save_telemetry(device_id, {"ts": ts, "values": telemetry})
+                save_event("error", f"Send failed: {e}", packet)
+                raise
 
             if ptype == "wearable" and telemetry.get("fall"):
                 alert_manager.trigger_fall(device_id, telemetry.get("fall_conf", 0))

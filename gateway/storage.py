@@ -83,7 +83,10 @@ def flush_pending(send_fn: Callable[[str, dict], None]) -> int:
         for row_id, device, payload_json in rows:
             try:
                 payload = json.loads(payload_json)
-                send_fn(device, payload)
+                if isinstance(payload, dict) and "values" in payload:
+                    send_fn(device, payload["values"], ts=payload.get("ts"))
+                else:
+                    send_fn(device, payload)
                 conn.execute("DELETE FROM pending_telemetry WHERE id = ?", (row_id,))
                 sent += 1
             except Exception as e:
