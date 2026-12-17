@@ -28,7 +28,7 @@ class FallRuleConfig:
     drop_window_sec: float = 1.5          # Cửa sổ xét tụt độ cao nhanh (giây)
     drop_norm_threshold: float = 0.16     # Ngưỡng tụt độ cao (Vai hoặc Hông) theo chiều cao khung
     fall_confirm_sec: float = 1.0         # Thời gian nằm sau cú tụt nhanh để xác nhận ngã
-    lying_alert_sec: float = 60.0         # Nằm bất động quá 60 s -> báo ngã (F08)
+    lying_alert_sec: float = 60.0         # Nằm bất động quá 60 s -> báo ngã
     motion_norm_threshold: float = 0.025  # Ngưỡng dịch chuyển giữa 2 khung để coi là bất động
     stand_recover_sec: float = 1.0        # Đứng thẳng lại >= 1 s thì xóa trạng thái ngã
 
@@ -218,7 +218,7 @@ class FallRuleEngine:
                 self._still_since = ts
                 lying_sec = 0.0
 
-            # Nhánh 1: Tụt độ cao nhanh rồi nằm giữ nguyên >= fall_confirm_sec (chỉ chốt khi đang thật sự nằm)
+            # Nhánh 1: Tụt độ cao nhanh rồi nằm giữ nguyên >= fall_confirm_sec
             rapid_recent = (
                 self._last_rapid_drop_ts is not None
                 and (ts - self._last_rapid_drop_ts)
@@ -227,7 +227,7 @@ class FallRuleEngine:
             if raw_lying and rapid_recent and (ts - self._lying_since) >= cfg.fall_confirm_sec:
                 self._fall_active = True
 
-            # Nhánh 2: Nằm bất động quá lying_alert_sec (F08: 60 s)
+            # Nhánh 2: Nằm bất động quá lying_alert_sec (60 s)
             if lying_sec >= cfg.lying_alert_sec:
                 self._fall_active = True
         else:

@@ -1,4 +1,4 @@
-"""Nhận dạng khung xương người bằng YOLO-pose và áp dụng luật ngã (CV32, T09)."""
+"""Nhận dạng khung xương người bằng YOLO-pose và áp dụng luật ngã (T09)."""
 
 from __future__ import annotations
 
