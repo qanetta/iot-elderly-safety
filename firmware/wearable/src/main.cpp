@@ -27,23 +27,38 @@ uint32_t g_lastImuWarnMs = 0;
 
 uint8_t g_currentActivity = ACT_WALK;
 float g_lastFallConf = 0.0f;
+bool g_streamRaw = false;
 
 // Bộ đệm đọc lệnh thử nghiệm qua Serial khi DATA_FORWARDER_MODE == 0
 String g_serialCmdBuf;
 
 void handleSerialCommand(const String& cmd) {
   if (cmd == "help") {
-    Serial.println("# Lenh thu nghiem: status | fall | sos | walk");
+    Serial.println("# Lenh thu nghiem: status | stream | fall | sos | walk");
+    return;
+  }
+  if (cmd == "stream") {
+    g_streamRaw = !g_streamRaw;
+    Serial.printf("# [STREAM] %s xuat ax,ay,az 50Hz qua Serial\n", g_streamRaw ? "BAT" : "TAT");
     return;
   }
   if (cmd == "status") {
     float vbat = 0.0f;
     const uint8_t pct = batteryReadPercent(&vbat);
-    Serial.printf("# [STATUS] imu=%s ble=%s bat=%u%% (%.2fV) act=%u\n",
-                  imuIsReady() ? "OK" : "OFF",
+    float ax = 0.0f;
+    float ay = 0.0f;
+    float az = 0.0f;
+    const bool hasAcc = imuReadAccelG(ax, ay, az);
+    const char* sosPinState = (digitalRead(PIN_SOS) == LOW) ? "DOWN" : "UP";
+    Serial.printf("# [STATUS] imu=%s", imuIsReady() ? "OK" : "OFF");
+    if (hasAcc) {
+      Serial.printf(" acc=(%.3f,%.3f,%.3f)g", ax, ay, az);
+    }
+    Serial.printf(" ble=%s bat=%u%% (%.2fV) sos_btn=%s act=%u\n",
                   bleIsConnected() ? "CONNECTED" : "ADV",
                   pct,
                   vbat,
+                  sosPinState,
                   g_currentActivity);
     return;
   }
@@ -164,6 +179,9 @@ void loop() {
     float ay = 0.0f;
     float az = 0.0f;
     if (imuReadAccelG(ax, ay, az)) {
+      if (g_streamRaw) {
+        Serial.printf("%.4f,%.4f,%.4f\n", ax, ay, az);
+      }
       uint8_t act = ACT_WALK;
       float fallConf = 0.0f;
       uint32_t inferUs = 0;

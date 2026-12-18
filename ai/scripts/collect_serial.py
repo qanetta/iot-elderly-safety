@@ -1,0 +1,176 @@
+"""Thu thập dữ liệu gia tốc 50 Hz qua Serial từ ESP32-C3 và lưu CSV chuẩn Edge Impulse (T05)."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+from pathlib import Path
+import re
+import sys
+import time
+
+import serial
+from serial.tools import list_ports
+
+VALID_LABELS = ("walk", "sit", "lie", "fall")
+ACCEL_LINE_RE = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$")
+
+
+def resolve_serial_port(requested: str | None) -> str:
+    """Tìm cổng COM của ESP32-C3 SuperMini hoặc báo danh sách cổng khả dụng."""
+    if requested:
+        return requested
+
+    ports = list(list_ports.comports())
+    if not ports:
+        raise RuntimeError("Không tìm thấy cổng COM nào. Kiểm tra cáp USB-C truyền dữ liệu và tắt Serial Monitor.")
+
+    # Ưu tiên cổng USB CDC gốc của Espressif (VID 0x303A)
+    esp_ports = [p for p in ports if p.vid == 0x303A or "USB JTAG" in (p.description or "")]
+    if len(esp_ports) == 1:
+        return esp_ports[0].device
+    if len(ports) == 1:
+        return ports[0].device
+
+    available = ", ".join(f"{p.device} ({p.description})" for p in ports)
+    raise RuntimeError(f"Có nhiều cổng COM ({available}). Hãy truyền rõ --port COMx.")
+
+
+def next_clip_index(label_dir: Path, label: str, subject: str) -> int:
+    """Tìm số thứ tự tiếp theo để không ghi đè các file đã thu trước đó."""
+    prefix = f"{label}.{subject}_"
+    max_idx = 0
+    for path in label_dir.glob(f"{prefix}*.csv"):
+        stem_tail = path.stem[len(prefix) :]
+        if stem_tail.isdigit():
+            max_idx = max(max_idx, int(stem_tail))
+    return max_idx + 1
+
+
+def countdown(seconds: int) -> None:
+    """Đếm ngược trước khi bắt đầu ghi một mẫu."""
+    for rem in range(seconds, 0, -1):
+        print(f"  Bắt đầu sau {rem} s...", flush=True)
+        time.sleep(1.0)
+
+
+def record_one_clip(
+    ser: serial.Serial,
+    target_samples: int,
+    sample_rate: int,
+    auto_stream: bool,
+) -> tuple[list[tuple[int, float, float, float]], float]:
+    """Đọc đủ target_samples dòng ax,ay,az hợp lệ từ Serial."""
+    ser.reset_input_buffer()
+    stream_sent = False
+    if auto_stream:
+        ser.write(b"stream\n")
+        ser.flush()
+        stream_sent = True
+
+    rows: list[tuple[int, float, float, float]] = []
+    step_ms = 1000.0 / float(sample_rate)
+    t_start: float | None = None
+    last_warn = time.monotonic()
+
+    while len(rows) < target_samples:
+        raw = ser.readline()
+        if not raw:
+            if time.monotonic() - last_warn >= 3.0:
+                print("  [Cho du lieu] Chua nhan duoc dong ax,ay,az... (kiem tra DATA_FORWARDER_MODE=1 hoac day I2C)")
+                last_warn = time.monotonic()
+            continue
+
+        line = raw.decode("utf-8", errors="ignore").strip()
+        if not line:
+            continue
+
+        if line.startswith("#"):
+            # Nếu thiết bị đang ở BLE_INFER và chưa bật stream, tự động gửi lệnh bật stream
+            if not stream_sent and ("BLE_INFER" in line or "[BLE]" in line or "help" in line):
+                ser.write(b"stream\n")
+                ser.flush()
+                stream_sent = True
+            continue
+
+        match = ACCEL_LINE_RE.match(line)
+        if not match:
+            continue
+
+        if t_start is None:
+            t_start = time.monotonic()
+
+        ts_ms = int(round(len(rows) * step_ms))
+        ax, ay, az = float(match.group(1)), float(match.group(2)), float(match.group(3))
+        rows.append((ts_ms, ax, ay, az))
+
+    elapsed = max((time.monotonic() - (t_start or time.monotonic())), 1e-6)
+    measured_hz = len(rows) / elapsed
+    return rows, measured_hz
+
+
+def save_edge_impulse_csv(out_path: Path, rows: list[tuple[int, float, float, float]]) -> None:
+    """Ghi CSV định dạng timestamp,ax,ay,az để upload trực tiếp lên Edge Impulse Studio."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with out_path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["timestamp", "ax", "ay", "az"])
+        for ts_ms, ax, ay, az in rows:
+            writer.writerow([ts_ms, f"{ax:.4f}", f"{ay:.4f}", f"{az:.4f}"])
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Thu du lieu MPU6050 50 Hz qua Serial -> CSV Edge Impulse")
+    parser.add_argument("--label", required=True, choices=VALID_LABELS, help="Nhan hoat dong: walk | sit | lie | fall")
+    parser.add_argument("--port", default=None, help="Cong COM (bo trong de tu dong tim ESP32-C3)")
+    parser.add_argument("--baud", type=int, default=115200)
+    parser.add_argument("--rate", type=int, default=50, help="Tan so lay mau (mac dinh 50 Hz)")
+    parser.add_argument("--sec", type=float, default=10.0, help="Thoi luong moi mau (giay)")
+    parser.add_argument("--count", type=int, default=1, help="So lan thu lien tiep")
+    parser.add_argument("--subject", default="p1", help="Ma nguoi thu (vd: p1, p2) de chia tap test theo nguoi")
+    parser.add_argument("--countdown", type=int, default=3, help="So giay dem nguoc truoc moi lan thu")
+    parser.add_argument("--out-dir", default="ai/data/raw", help="Thu muc luu CSV")
+    parser.add_argument(
+        "--send-stream",
+        action="store_true",
+        help="Tu dong gui lenh 'stream' neu thiet bi dang nap che do BLE_INFER (DATA_FORWARDER_MODE=0)",
+    )
+    args = parser.parse_args()
+
+    try:
+        port = resolve_serial_port(args.port)
+    except RuntimeError as exc:
+        print(f"Loi: {exc}", file=sys.stderr)
+        return 1
+
+    target_samples = max(int(round(args.sec * args.rate)), 1)
+    label_dir = Path(args.out_dir) / args.label
+    label_dir.mkdir(parents=True, exist_ok=True)
+    clip_idx = next_clip_index(label_dir, args.label, args.subject)
+
+    print(f"Ket noi {port} @ {args.baud} baud | label={args.label} | {args.sec:.1f}s ({target_samples} mau @ {args.rate}Hz)")
+    print("Luu y: Nho dong PlatformIO Serial Monitor truoc khi chay script nay.")
+
+    with serial.Serial(port, args.baud, timeout=1.0) as ser:
+        time.sleep(0.5)
+        for i in range(args.count):
+            out_file = label_dir / f"{args.label}.{args.subject}_{clip_idx + i:03d}.csv"
+            if args.count > 1 or i == 0:
+                input(f"\n[{i + 1}/{args.count}] Nhan Enter de chuan bi thu -> {out_file.name}...")
+            if args.countdown > 0:
+                countdown(args.countdown)
+
+            print(f"  >>> DANG GHI {out_file.name} ({args.sec:.1f} s)...", flush=True)
+            rows, measured_hz = record_one_clip(ser, target_samples, args.rate, args.send_stream)
+            if args.send_stream:
+                ser.write(b"stream\n")
+                ser.flush()
+
+            save_edge_impulse_csv(out_file, rows)
+            print(f"  [XONG] Da luu {len(rows)} mau (~{measured_hz:.1f} Hz) tai: {out_file}")
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

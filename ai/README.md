@@ -2,7 +2,7 @@
 
 ```
 ai/
-├── data/        # dữ liệu – data/raw và data/processed KHÔNG commit (để trên Drive chung)
+├── data/        # dữ liệu – data/raw và data/processed
 ├── notebooks/   # notebook phân tích, đánh giá
 ├── scripts/     # script chuyển SisFall sang Edge Impulse, resample 200 Hz -> 50 Hz…
 └── models/      # model đã export (nhỏ), kèm ghi chú phiên bản
@@ -14,6 +14,18 @@ ai/
 - Lớp: `walk`, `sit`, `lie`, `fall`; 50 Hz; trục `ax,ay,az`.
 - Chia tập test theo người (người dùng để test không có trong tập train).
 - Dữ liệu công khai tham khảo: SisFall (Sucerquia et al., *Sensors*, 2017).
+
+### Thu dữ liệu qua Serial & chuẩn bị SisFall
+
+```powershell
+# 1. Thu dữ liệu 50 Hz trực tiếp từ ESP32-C3 (nhớ đóng Serial Monitor trước)
+.\gateway\.venv\Scripts\python.exe ai\scripts\collect_serial.py --label fall --sec 4 --count 10 --subject p1
+.\gateway\.venv\Scripts\python.exe ai\scripts\collect_serial.py --label walk --sec 15 --count 3 --subject p1
+# (Nếu mạch đang ở DATA_FORWARDER_MODE=0, thêm cờ --send-stream)
+
+# 2. (Tùy chọn) Chuyển đổi SisFall 200 Hz -> 50 Hz sang CSV Edge Impulse
+.\gateway\.venv\Scripts\python.exe ai\scripts\prepare_sisfall.py --input ai\data\raw\SisFall_dataset --output ai\data\processed\sisfall
+```
 
 ## YOLO-pose trên Gateway (T09)
 
