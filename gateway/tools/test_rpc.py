@@ -42,6 +42,7 @@ def main() -> None:
     rpc_payload = {
         "device": "Room-R01",
         "data": {
+            "id": 1,
             "method": "setBuzzer",
             "params": True,
         },
@@ -57,6 +58,7 @@ def main() -> None:
     rpc_payload2 = {
         "device": "Wearable-W01",
         "data": {
+            "id": 2,
             "method": "setSOS",
             "params": False,
         },

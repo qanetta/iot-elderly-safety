@@ -168,11 +168,11 @@ def main() -> None:
     # Khởi tạo DB sớm
     init_db()
 
-    # Kết nối MQTT trước khi đăng ký thiết bị
-    connect()
-
     on_rpc(handle_rpc)
     on_shared_attributes(handle_shared_attributes)
+
+    # Register callbacks before the network loop can deliver messages.
+    connect()
 
     setup_coreiot()
 
