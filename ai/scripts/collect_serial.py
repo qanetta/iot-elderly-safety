@@ -119,12 +119,14 @@ def record_serial_clip(
     return rows, len(rows) / elapsed
 
 
-def drain_udp_socket(sock: socket.socket) -> None:
-    """Xả toàn bộ gói UDP cũ còn đọng trong buffer trước khi bắt đầu thu mẫu mới."""
+def drain_socket_buffer(sock: socket.socket, is_udp: bool) -> None:
+    """Xả toàn bộ gói/byte cũ còn đọng trong buffer trước khi bắt đầu thu mẫu mới."""
     sock.setblocking(False)
     try:
         while True:
-            sock.recvfrom(4096)
+            chunk = sock.recvfrom(4096)[0] if is_udp else sock.recv(4096)
+            if not chunk:
+                break
     except BlockingIOError:
         pass
     finally:
@@ -152,7 +154,7 @@ def record_udp_clip(
     sample_rate: int,
 ) -> tuple[list[tuple[int, float, float, float]], float]:
     """Thu đủ target_samples dòng ax,ay,az qua Wi-Fi UDP."""
-    drain_udp_socket(sock)
+    drain_socket_buffer(sock, is_udp=True)
     rows: list[tuple[int, float, float, float]] = []
     step_ms = 1000.0 / float(sample_rate)
     t_start: float | None = None
@@ -186,6 +188,54 @@ def record_udp_clip(
             rows.append((ts_ms, *parsed))
             if len(rows) >= target_samples:
                 break
+
+    elapsed = max((time.monotonic() - (t_start or time.monotonic())), 1e-6)
+    return rows, len(rows) / elapsed
+
+
+def record_tcp_clip(
+    sock: socket.socket,
+    target_samples: int,
+    sample_rate: int,
+) -> tuple[list[tuple[int, float, float, float]], float]:
+    """Thu đủ target_samples dòng ax,ay,az qua TCP khi ESP32-C3 tự phát Wi-Fi (SoftAP)."""
+    drain_socket_buffer(sock, is_udp=False)
+    rows: list[tuple[int, float, float, float]] = []
+    step_ms = 1000.0 / float(sample_rate)
+    t_start: float | None = None
+    buf = ""
+    last_warn = time.monotonic()
+
+    while len(rows) < target_samples:
+        try:
+            chunk = sock.recv(2048)
+        except TimeoutError:
+            if time.monotonic() - last_warn >= 3.0:
+                print("  [Cho TCP] Chua thay du lieu... kiem tra laptop dang noi Wi-Fi 'W01-COLLECT'")
+                last_warn = time.monotonic()
+            continue
+        if not chunk:
+            raise RuntimeError("Mat ket noi TCP toi ESP32-C3.")
+
+        buf += chunk.decode("utf-8", errors="ignore")
+        while "\n" in buf and len(rows) < target_samples:
+            line, buf = buf.split("\n", 1)
+            line = line.strip()
+            if not line:
+                continue
+            if line.startswith("#"):
+                if "[BAT]" in line:
+                    print(f"  {line}")
+                continue
+
+            parsed = parse_accel_line(line)
+            if parsed is None:
+                continue
+
+            if t_start is None:
+                t_start = time.monotonic()
+            ts_ms = int(round(len(rows) * step_ms))
+            rows.append((ts_ms, *parsed))
 
     elapsed = max((time.monotonic() - (t_start or time.monotonic())), 1e-6)
     return rows, len(rows) / elapsed
@@ -227,8 +277,10 @@ def run_collection_loop(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Thu du lieu MPU6050 50 Hz qua Serial hoac Wi-Fi UDP -> CSV Edge Impulse")
     parser.add_argument("--label", required=True, choices=VALID_LABELS, help="Nhan hoat dong: walk | sit | lie | fall")
-    parser.add_argument("--udp", action="store_true", help="Thu khong day qua Wi-Fi UDP (khi WIFI_COLLECT_MODE=1)")
-    parser.add_argument("--udp-port", type=int, default=5555, help="Cong UDP lang nghe (mac dinh 5555)")
+    parser.add_argument("--ap", action="store_true", help="Thu khong day qua Wi-Fi tu phat cua ESP32 (WIFI_AP_MODE=1, 192.168.4.1)")
+    parser.add_argument("--ap-host", default="192.168.4.1", help="IP SoftAP cua ESP32 (mac dinh 192.168.4.1)")
+    parser.add_argument("--udp", action="store_true", help="Thu khong day qua Wi-Fi UDP (khi WIFI_AP_MODE=0)")
+    parser.add_argument("--udp-port", type=int, default=5555, help="Cong TCP/UDP (mac dinh 5555)")
     parser.add_argument("--port", default=None, help="Cong COM khi thu qua USB (bo trong de tu dong tim ESP32-C3)")
     parser.add_argument("--baud", type=int, default=115200)
     parser.add_argument("--rate", type=int, default=50, help="Tan so lay mau (mac dinh 50 Hz)")
@@ -247,6 +299,24 @@ def main() -> int:
     target_samples = max(int(round(args.sec * args.rate)), 1)
     label_dir = Path(args.out_dir) / args.label
     label_dir.mkdir(parents=True, exist_ok=True)
+
+    if args.ap:
+        print(f"Che do thu KHONG DAY AP (TCP) | {args.ap_host}:{args.udp_port} | label={args.label} | {args.sec:.1f}s ({target_samples} mau @ {args.rate}Hz)")
+        print("Dang ket noi toi ESP32-C3 (dam bao laptop da vao Wi-Fi 'W01-COLLECT')...")
+        with socket.create_connection((args.ap_host, args.udp_port), timeout=5.0) as sock:
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            sock.settimeout(1.0)
+            print(f"[OK] Da ket noi toi ESP32-C3 ({args.ap_host}:{args.udp_port})! San sang thu.")
+            run_collection_loop(
+                label_dir,
+                args.label,
+                args.subject,
+                args.count,
+                args.sec,
+                args.countdown,
+                lambda: record_tcp_clip(sock, target_samples, args.rate),
+            )
+        return 0
 
     if args.udp:
         print(f"Che do thu KHONG DAY UDP | cong={args.udp_port} | label={args.label} | {args.sec:.1f}s ({target_samples} mau @ {args.rate}Hz)")
