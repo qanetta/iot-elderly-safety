@@ -101,9 +101,14 @@ class CoreIotClient:
         client.on_message = self._on_message
         client.on_disconnect = self._on_disconnect
 
-        client.connect(self.host, self.port, keepalive=self.keepalive)
-        client.loop_start()
         self._client = client
+        self._connected = False
+        try:
+            client.connect(self.host, self.port, keepalive=self.keepalive)
+            client.loop_start()
+        except Exception:
+            self._client = None
+            raise
 
     def disconnect(self) -> None:
         """Ngắt MQTT và dừng lặp nền."""
@@ -119,6 +124,12 @@ class CoreIotClient:
 
     def is_connected(self) -> bool:
         return self._connected and self._client is not None
+
+    @staticmethod
+    def _publish(client: mqtt.Client, topic: str, payload: str) -> None:
+        result = client.publish(topic, payload, qos=1)
+        if result.rc != mqtt.MQTT_ERR_SUCCESS:
+            raise RuntimeError(f"MQTT publish failed for {topic} (rc={result.rc})")
 
     def loop_forever(self) -> None:
         """Chặn luồng gọi để chạy MQTT (dùng khi không có vòng lặp riêng)."""
@@ -139,7 +150,7 @@ class CoreIotClient:
                 return
             device_type = device_type or DEFAULT_DEVICE_TYPES.get(device, "generic")
             payload = {"device": device, "deviceType": device_type}
-            client.publish(CONNECT_TOPIC, json.dumps(payload, ensure_ascii=False), qos=1)
+            self._publish(client, CONNECT_TOPIC, json.dumps(payload, ensure_ascii=False))
             self._connected_devices.add(device)
 
     def send_telemetry(
@@ -160,7 +171,7 @@ class CoreIotClient:
             self.connect_device(device, device_type)
 
         payload = {device: [{"ts": ts or int(time.time() * 1000), "values": dict(values)}]}
-        client.publish(TELEMETRY_TOPIC, json.dumps(payload, ensure_ascii=False), qos=1)
+        self._publish(client, TELEMETRY_TOPIC, json.dumps(payload, ensure_ascii=False))
 
     def on_rpc(self, callback: RpcCallback) -> None:
         """Đăng ký callback nhận lệnh RPC: callback(device, method, params) -> kết quả."""
@@ -176,10 +187,10 @@ class CoreIotClient:
         if client is None:
             return
         keys = keys or ["alert_wait_ok_sec", "escalate_sec"]
-        client.publish(
+        self._publish(
+            client,
             ATTRIBUTES_REQUEST_TOPIC,
             json.dumps({"sharedKeys": keys}, ensure_ascii=False),
-            qos=1,
         )
 
     @property
@@ -215,13 +226,18 @@ class CoreIotClient:
             self._handle_attributes(payload)
 
     def _handle_rpc(self, payload: dict) -> None:
+        if not isinstance(payload, dict):
+            return
         callback = self._rpc_callback
         if callback is None:
             return
-        device = payload.get("device")
-        method = payload.get("method")
-        params = payload.get("params", {})
-        req_id = payload.get("id")
+        data = payload.get("data", payload)
+        if not isinstance(data, dict):
+            return
+        device = payload.get("device", data.get("device"))
+        method = data.get("method", payload.get("method"))
+        params = data.get("params", payload.get("params", {}))
+        req_id = data.get("id", payload.get("id"))
         if device is None or method is None:
             return
         try:
@@ -232,7 +248,7 @@ class CoreIotClient:
         if client is None or req_id is None:
             return
         response = {"device": device, "id": req_id, "method": method, "params": result}
-        client.publish(RPC_RESPONSE_TOPIC, json.dumps(response, ensure_ascii=False), qos=1)
+        self._publish(client, RPC_RESPONSE_TOPIC, json.dumps(response, ensure_ascii=False))
 
     def _handle_attributes(self, payload: dict) -> None:
         callback = self._shared_attr_callback
