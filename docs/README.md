@@ -21,6 +21,7 @@ Tính năng chạy được lần đầu là lưu ngay. Video để trên Drive 
 | T15 | Ảnh `Gateway-Home` với thiết bị con và tab Relations; trạng thái kết nối/mất kết nối; video đổi `alert_wait_ok_sec` trên CoreIOT -> log Gateway áp dụng |
 | N06 | Ảnh trang Sự kiện (lịch sử, bộ lọc); một clip sự kiện đã ghi; video phát hiện -> tự ghi -> xem lại |
 | N02 | Video có tiếng loa hỏi thăm và bấm nút trả lời |
+| N04 | Bảng và ảnh so sánh tốc độ YOLO-pose chạy CPU vs GPU (`benchmark_results.csv`, ảnh benchmark/Task Manager GPU) |
 
 ## Hình ảnh (`images/`)
 
