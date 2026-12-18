@@ -1,11 +1,13 @@
-"""Thu thập dữ liệu gia tốc 50 Hz qua Serial từ ESP32-C3 và lưu CSV chuẩn Edge Impulse (T05)."""
+"""Thu thập dữ liệu gia tốc 50 Hz qua Serial hoặc Wi-Fi UDP từ ESP32-C3 và lưu CSV chuẩn Edge Impulse (T05)."""
 
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 import csv
 from pathlib import Path
 import re
+import socket
 import sys
 import time
 
@@ -54,7 +56,15 @@ def countdown(seconds: int) -> None:
         time.sleep(1.0)
 
 
-def record_one_clip(
+def parse_accel_line(line: str) -> tuple[float, float, float] | None:
+    """Trích xuất (ax, ay, az) từ một dòng text hợp lệ."""
+    match = ACCEL_LINE_RE.match(line)
+    if not match:
+        return None
+    return float(match.group(1)), float(match.group(2)), float(match.group(3))
+
+
+def record_serial_clip(
     ser: serial.Serial,
     target_samples: int,
     sample_rate: int,
@@ -73,40 +83,112 @@ def record_one_clip(
     t_start: float | None = None
     last_warn = time.monotonic()
 
+    try:
+        while len(rows) < target_samples:
+            raw = ser.readline()
+            if not raw:
+                if time.monotonic() - last_warn >= 3.0:
+                    print("  [Cho du lieu] Chua nhan duoc dong ax,ay,az... (kiem tra DATA_FORWARDER_MODE=1 hoac day I2C)")
+                    last_warn = time.monotonic()
+                continue
+
+            line = raw.decode("utf-8", errors="ignore").strip()
+            if not line:
+                continue
+            if line.startswith("#"):
+                if not stream_sent and ("BLE_INFER" in line or "[BLE]" in line or "help" in line):
+                    ser.write(b"stream\n")
+                    ser.flush()
+                    stream_sent = True
+                continue
+
+            parsed = parse_accel_line(line)
+            if parsed is None:
+                continue
+
+            if t_start is None:
+                t_start = time.monotonic()
+            ts_ms = int(round(len(rows) * step_ms))
+            rows.append((ts_ms, *parsed))
+    finally:
+        if auto_stream:
+            ser.write(b"stream\n")
+            ser.flush()
+
+    elapsed = max((time.monotonic() - (t_start or time.monotonic())), 1e-6)
+    return rows, len(rows) / elapsed
+
+
+def drain_udp_socket(sock: socket.socket) -> None:
+    """Xả toàn bộ gói UDP cũ còn đọng trong buffer trước khi bắt đầu thu mẫu mới."""
+    sock.setblocking(False)
+    try:
+        while True:
+            sock.recvfrom(4096)
+    except BlockingIOError:
+        pass
+    finally:
+        sock.settimeout(1.0)
+
+
+def wait_for_udp_signal(sock: socket.socket) -> None:
+    """Chờ gói UDP đầu tiên để xác nhận ESP32-C3 đã kết nối Wi-Fi và đang phát 50 Hz."""
+    sock.settimeout(1.0)
+    print("Dang cho tin hieu UDP dau tien tu ESP32-C3 (kiem tra Firewall cho phep Python neu Windows hoi)...")
+    while True:
+        try:
+            data, addr = sock.recvfrom(1024)
+        except TimeoutError:
+            continue
+        text = data.decode("utf-8", errors="ignore").strip()
+        if text.startswith("#") or parse_accel_line(text.splitlines()[0]) is not None:
+            print(f"[OK] Da nhan du lieu tu ESP32 ({addr[0]}:{addr[1]})! San sang thu.")
+            return
+
+
+def record_udp_clip(
+    sock: socket.socket,
+    target_samples: int,
+    sample_rate: int,
+) -> tuple[list[tuple[int, float, float, float]], float]:
+    """Thu đủ target_samples dòng ax,ay,az qua Wi-Fi UDP."""
+    drain_udp_socket(sock)
+    rows: list[tuple[int, float, float, float]] = []
+    step_ms = 1000.0 / float(sample_rate)
+    t_start: float | None = None
+    last_warn = time.monotonic()
+
     while len(rows) < target_samples:
-        raw = ser.readline()
-        if not raw:
+        try:
+            data, _ = sock.recvfrom(1024)
+        except TimeoutError:
             if time.monotonic() - last_warn >= 3.0:
-                print("  [Cho du lieu] Chua nhan duoc dong ax,ay,az... (kiem tra DATA_FORWARDER_MODE=1 hoac day I2C)")
+                print("  [Cho UDP] Chua thay goi moi... kiem tra pin / Wi-Fi / UDP_TARGET_HOST trong config.h")
                 last_warn = time.monotonic()
             continue
 
-        line = raw.decode("utf-8", errors="ignore").strip()
-        if not line:
-            continue
+        for line in data.decode("utf-8", errors="ignore").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            if line.startswith("#"):
+                if "[BAT]" in line:
+                    print(f"  {line}")
+                continue
 
-        if line.startswith("#"):
-            # Nếu thiết bị đang ở BLE_INFER và chưa bật stream, tự động gửi lệnh bật stream
-            if not stream_sent and ("BLE_INFER" in line or "[BLE]" in line or "help" in line):
-                ser.write(b"stream\n")
-                ser.flush()
-                stream_sent = True
-            continue
+            parsed = parse_accel_line(line)
+            if parsed is None:
+                continue
 
-        match = ACCEL_LINE_RE.match(line)
-        if not match:
-            continue
-
-        if t_start is None:
-            t_start = time.monotonic()
-
-        ts_ms = int(round(len(rows) * step_ms))
-        ax, ay, az = float(match.group(1)), float(match.group(2)), float(match.group(3))
-        rows.append((ts_ms, ax, ay, az))
+            if t_start is None:
+                t_start = time.monotonic()
+            ts_ms = int(round(len(rows) * step_ms))
+            rows.append((ts_ms, *parsed))
+            if len(rows) >= target_samples:
+                break
 
     elapsed = max((time.monotonic() - (t_start or time.monotonic())), 1e-6)
-    measured_hz = len(rows) / elapsed
-    return rows, measured_hz
+    return rows, len(rows) / elapsed
 
 
 def save_edge_impulse_csv(out_path: Path, rows: list[tuple[int, float, float, float]]) -> None:
@@ -119,10 +201,35 @@ def save_edge_impulse_csv(out_path: Path, rows: list[tuple[int, float, float, fl
             writer.writerow([ts_ms, f"{ax:.4f}", f"{ay:.4f}", f"{az:.4f}"])
 
 
+def run_collection_loop(
+    label_dir: Path,
+    label: str,
+    subject: str,
+    count: int,
+    sec: float,
+    countdown_sec: int,
+    record_fn: Callable[[], tuple[list[tuple[int, float, float, float]], float]],
+) -> None:
+    """Vòng lặp thu lần lượt nhiều mẫu với đếm ngược và lưu file tự động tăng STT."""
+    clip_idx = next_clip_index(label_dir, label, subject)
+    for i in range(count):
+        out_file = label_dir / f"{label}.{subject}_{clip_idx + i:03d}.csv"
+        input(f"\n[{i + 1}/{count}] Nhan Enter de chuan bi thu -> {out_file.name}...")
+        if countdown_sec > 0:
+            countdown(countdown_sec)
+
+        print(f"  >>> DANG GHI {out_file.name} ({sec:.1f} s)...", flush=True)
+        rows, measured_hz = record_fn()
+        save_edge_impulse_csv(out_file, rows)
+        print(f"  [XONG] Da luu {len(rows)} mau (~{measured_hz:.1f} Hz) tai: {out_file}")
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Thu du lieu MPU6050 50 Hz qua Serial -> CSV Edge Impulse")
+    parser = argparse.ArgumentParser(description="Thu du lieu MPU6050 50 Hz qua Serial hoac Wi-Fi UDP -> CSV Edge Impulse")
     parser.add_argument("--label", required=True, choices=VALID_LABELS, help="Nhan hoat dong: walk | sit | lie | fall")
-    parser.add_argument("--port", default=None, help="Cong COM (bo trong de tu dong tim ESP32-C3)")
+    parser.add_argument("--udp", action="store_true", help="Thu khong day qua Wi-Fi UDP (khi WIFI_COLLECT_MODE=1)")
+    parser.add_argument("--udp-port", type=int, default=5555, help="Cong UDP lang nghe (mac dinh 5555)")
+    parser.add_argument("--port", default=None, help="Cong COM khi thu qua USB (bo trong de tu dong tim ESP32-C3)")
     parser.add_argument("--baud", type=int, default=115200)
     parser.add_argument("--rate", type=int, default=50, help="Tan so lay mau (mac dinh 50 Hz)")
     parser.add_argument("--sec", type=float, default=10.0, help="Thoi luong moi mau (giay)")
@@ -137,37 +244,46 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    target_samples = max(int(round(args.sec * args.rate)), 1)
+    label_dir = Path(args.out_dir) / args.label
+    label_dir.mkdir(parents=True, exist_ok=True)
+
+    if args.udp:
+        print(f"Che do thu KHONG DAY UDP | cong={args.udp_port} | label={args.label} | {args.sec:.1f}s ({target_samples} mau @ {args.rate}Hz)")
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.bind(("0.0.0.0", args.udp_port))
+            wait_for_udp_signal(sock)
+            run_collection_loop(
+                label_dir,
+                args.label,
+                args.subject,
+                args.count,
+                args.sec,
+                args.countdown,
+                lambda: record_udp_clip(sock, target_samples, args.rate),
+            )
+        return 0
+
     try:
         port = resolve_serial_port(args.port)
     except RuntimeError as exc:
         print(f"Loi: {exc}", file=sys.stderr)
         return 1
 
-    target_samples = max(int(round(args.sec * args.rate)), 1)
-    label_dir = Path(args.out_dir) / args.label
-    label_dir.mkdir(parents=True, exist_ok=True)
-    clip_idx = next_clip_index(label_dir, args.label, args.subject)
-
     print(f"Ket noi {port} @ {args.baud} baud | label={args.label} | {args.sec:.1f}s ({target_samples} mau @ {args.rate}Hz)")
     print("Luu y: Nho dong PlatformIO Serial Monitor truoc khi chay script nay.")
 
     with serial.Serial(port, args.baud, timeout=1.0) as ser:
         time.sleep(0.5)
-        for i in range(args.count):
-            out_file = label_dir / f"{args.label}.{args.subject}_{clip_idx + i:03d}.csv"
-            if args.count > 1 or i == 0:
-                input(f"\n[{i + 1}/{args.count}] Nhan Enter de chuan bi thu -> {out_file.name}...")
-            if args.countdown > 0:
-                countdown(args.countdown)
-
-            print(f"  >>> DANG GHI {out_file.name} ({args.sec:.1f} s)...", flush=True)
-            rows, measured_hz = record_one_clip(ser, target_samples, args.rate, args.send_stream)
-            if args.send_stream:
-                ser.write(b"stream\n")
-                ser.flush()
-
-            save_edge_impulse_csv(out_file, rows)
-            print(f"  [XONG] Da luu {len(rows)} mau (~{measured_hz:.1f} Hz) tai: {out_file}")
+        run_collection_loop(
+            label_dir,
+            args.label,
+            args.subject,
+            args.count,
+            args.sec,
+            args.countdown,
+            lambda: record_serial_clip(ser, target_samples, args.rate, args.send_stream),
+        )
 
     return 0
 

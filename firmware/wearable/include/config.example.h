@@ -6,9 +6,17 @@
 // Lấy mẫu gia tốc cho TinyML
 #define SAMPLE_RATE_HZ 50
 
-// 1: chỉ in dữ liệu gia tốc "ax,ay,az" mỗi dòng cho edge-impulse-data-forwarder
+// 1: chỉ in dữ liệu gia tốc "ax,ay,az" mỗi dòng cho edge-impulse-data-forwarder / collect_serial.py
 // 0: chạy suy luận TinyML và gửi sự kiện qua BLE
 #define DATA_FORWARDER_MODE 1
+
+// 1: bật thu dữ liệu không dây 50 Hz qua Wi-Fi UDP (chạy bằng pin, bỏ qua BLE/TinyML)
+// 0: dùng chế độ DATA_FORWARDER_MODE / BLE_INFER bình thường
+#define WIFI_COLLECT_MODE 0
+#define WIFI_SSID         "YOUR_WIFI_SSID"
+#define WIFI_PASSWORD     "YOUR_WIFI_PASSWORD"
+#define UDP_TARGET_HOST   "192.168.1.100"
+#define UDP_TARGET_PORT   5555
 
 // Ngưỡng tin cậy để báo ngã
 #define FALL_CONF_THRESHOLD 0.80f

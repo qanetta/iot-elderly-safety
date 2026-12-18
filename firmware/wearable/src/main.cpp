@@ -12,6 +12,15 @@
 #include "sos_button.h"
 #include "tinyml_infer.h"
 
+#ifndef WIFI_COLLECT_MODE
+#define WIFI_COLLECT_MODE 0
+#endif
+
+#if WIFI_COLLECT_MODE
+#include <WiFi.h>
+#include <WiFiUdp.h>
+#endif
+
 // Thiết bị đeo (Wearable-W01, ESP32-C3 SuperMini) – Người 1 (CV16, CV19, CV30)
 
 namespace {
@@ -28,6 +37,51 @@ uint32_t g_lastImuWarnMs = 0;
 uint8_t g_currentActivity = ACT_WALK;
 float g_lastFallConf = 0.0f;
 bool g_streamRaw = false;
+
+#if WIFI_COLLECT_MODE
+WiFiUDP g_udp;
+IPAddress g_udpTargetIp;
+bool g_udpHostValid = false;
+uint32_t g_lastWifiWarnMs = 0;
+
+void setupWifiCollect() {
+  WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);  // Giữ độ trễ gói UDP 50 Hz ổn định khi thu mẫu
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  Serial.printf("# [WIFI] Dang ket noi '%s'", WIFI_SSID);
+  const uint32_t startMs = millis();
+  while (WiFi.status() != WL_CONNECTED && (millis() - startMs) < 15000) {
+    delay(250);
+    Serial.print(".");
+  }
+  Serial.println();
+
+  g_udpHostValid = g_udpTargetIp.fromString(UDP_TARGET_HOST);
+  g_udp.begin(UDP_TARGET_PORT);
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.printf("# [WIFI] Da ket noi IP=%s -> gui UDP 50Hz toi %s:%d\n",
+                  WiFi.localIP().toString().c_str(),
+                  UDP_TARGET_HOST,
+                  UDP_TARGET_PORT);
+  } else {
+    Serial.println("# [WIFI] Chua ket noi duoc Wi-Fi (kiem tra SSID/mat khau 2.4GHz trong config.h)");
+  }
+}
+
+void sendUdpLine(const char* text, int len) {
+  if (len <= 0 || WiFi.status() != WL_CONNECTED) {
+    return;
+  }
+  if (g_udpHostValid) {
+    g_udp.beginPacket(g_udpTargetIp, UDP_TARGET_PORT);
+  } else {
+    g_udp.beginPacket(UDP_TARGET_HOST, UDP_TARGET_PORT);
+  }
+  g_udp.write(reinterpret_cast<const uint8_t*>(text), static_cast<size_t>(len));
+  g_udp.endPacket();
+}
+#endif
 
 // Bộ đệm đọc lệnh thử nghiệm qua Serial khi DATA_FORWARDER_MODE == 0
 String g_serialCmdBuf;
@@ -113,14 +167,20 @@ void setup() {
     delay(50);
   }
   delay(200);
+  const char* modeLabel = WIFI_COLLECT_MODE
+                            ? "WIFI_UDP_COLLECT"
+                            : (DATA_FORWARDER_MODE ? "DATA_FORWARDER" : "BLE_INFER");
   Serial.printf("# Wearable %s khoi dong, protocol v%d, mode=%s\n",
                 NODE_ID,
                 PROTOCOL_VERSION,
-                DATA_FORWARDER_MODE ? "DATA_FORWARDER" : "BLE_INFER");
+                modeLabel);
 
   imuInit();
 
-#if !DATA_FORWARDER_MODE
+#if WIFI_COLLECT_MODE
+  batteryInit();
+  setupWifiCollect();
+#elif !DATA_FORWARDER_MODE
   sosButtonInit();
   batteryInit();
   tinymlInit();
@@ -137,7 +197,42 @@ void loop() {
   const uint32_t nowUs = micros();
   const uint32_t nowMs = millis();
 
-#if DATA_FORWARDER_MODE
+#if WIFI_COLLECT_MODE
+  // Chế độ thu dữ liệu không dây 50 Hz qua Wi-Fi UDP (chạy bằng pin, không cần dây usb-c)
+  if (static_cast<uint32_t>(nowUs - g_lastSampleUs) >= SAMPLE_PERIOD_US) {
+    g_lastSampleUs += SAMPLE_PERIOD_US;
+    if (static_cast<uint32_t>(nowUs - g_lastSampleUs) >= SAMPLE_PERIOD_US * 4) {
+      g_lastSampleUs = nowUs;
+    }
+
+    float ax = 0.0f;
+    float ay = 0.0f;
+    float az = 0.0f;
+    if (imuReadAccelG(ax, ay, az)) {
+      char line[48];
+      const int n = snprintf(line, sizeof(line), "%.4f,%.4f,%.4f\n", ax, ay, az);
+      if (WiFi.status() == WL_CONNECTED) {
+        sendUdpLine(line, n);
+      } else if (nowMs - g_lastWifiWarnMs >= 5000) {
+        g_lastWifiWarnMs = nowMs;
+        Serial.println("# [WIFI] Mat ket noi Wi-Fi, dang cho tu ket noi lai...");
+      }
+    } else if (nowMs - g_lastImuWarnMs >= 5000) {
+      g_lastImuWarnMs = nowMs;
+      Serial.println("# [WIFI_COLLECT] Cho ket noi MPU6050 tai I2C 0x68...");
+    }
+  }
+
+  // Gửi nhịp kiểm tra pin định kỳ mỗi 10 s (bắt đầu bằng '#' để script thu tự bỏ qua)
+  if (nowMs - g_lastHeartbeatMs >= HEARTBEAT_INTERVAL_MS) {
+    g_lastHeartbeatMs = nowMs;
+    float vbat = 0.0f;
+    const uint8_t pct = batteryReadPercent(&vbat);
+    char hb[64];
+    const int n = snprintf(hb, sizeof(hb), "# [BAT] %u%% (%.2fV)\n", pct, vbat);
+    sendUdpLine(hb, n);
+  }
+#elif DATA_FORWARDER_MODE
   // Chế độ thu dữ liệu 50 Hz cho Edge Impulse (ax,ay,az theo đơn vị g)
   if (static_cast<uint32_t>(nowUs - g_lastSampleUs) >= SAMPLE_PERIOD_US) {
     g_lastSampleUs += SAMPLE_PERIOD_US;

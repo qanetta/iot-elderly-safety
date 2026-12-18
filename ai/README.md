@@ -15,12 +15,15 @@ ai/
 - Chia tập test theo người (người dùng để test không có trong tập train).
 - Dữ liệu công khai tham khảo: SisFall (Sucerquia et al., *Sensors*, 2017).
 
-### Thu dữ liệu qua Serial & chuẩn bị SisFall
+### Thu dữ liệu qua Wi-Fi UDP (không dây) hoặc Serial & chuẩn bị SisFall
 
 ```powershell
-# 1. Thu dữ liệu 50 Hz trực tiếp từ ESP32-C3 (nhớ đóng Serial Monitor trước)
+# 1a. Thu không dây bằng pin qua Wi-Fi UDP (đặt WIFI_COLLECT_MODE 1 trong config.h)
+.\gateway\.venv\Scripts\python.exe ai\scripts\collect_serial.py --udp --label fall --sec 4 --count 15 --subject p1
+.\gateway\.venv\Scripts\python.exe ai\scripts\collect_serial.py --udp --label walk --sec 15 --count 6 --subject p1
+
+# 1b. Thu qua dây USB Serial (đóng Serial Monitor trước)
 .\gateway\.venv\Scripts\python.exe ai\scripts\collect_serial.py --label fall --sec 4 --count 10 --subject p1
-.\gateway\.venv\Scripts\python.exe ai\scripts\collect_serial.py --label walk --sec 15 --count 3 --subject p1
 # (Nếu mạch đang ở DATA_FORWARDER_MODE=0, thêm cờ --send-stream)
 
 # 2. (Tùy chọn) Chuyển đổi SisFall 200 Hz -> 50 Hz sang CSV Edge Impulse
