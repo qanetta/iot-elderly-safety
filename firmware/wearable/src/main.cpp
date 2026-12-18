@@ -28,7 +28,7 @@
 
 namespace {
 constexpr uint32_t SAMPLE_PERIOD_US = 1000000UL / SAMPLE_RATE_HZ;
-constexpr uint32_t FALL_COOLDOWN_MS = 3000;
+constexpr uint32_t FALL_COOLDOWN_MS = 5000;
 constexpr uint8_t HEARTBEAT_MAX_RETRIES = 3;
 constexpr uint8_t ALERT_MAX_RETRIES = 10;
 
@@ -376,6 +376,16 @@ void loop() {
       if (tinymlPushSample(ax, ay, az, act, fallConf, inferUs)) {
         g_currentActivity = act;
         g_lastFallConf = fallConf;
+
+        const char* actLabel = (act == ACT_FALL) ? "fall"
+                             : (act == ACT_SIT)  ? "sit"
+                             : (act == ACT_LIE)  ? "lie"
+                                                 : "walk";
+        Serial.printf("# [TinyML] act=%s fall_conf=%.2f infer=%lu us (%.2f ms)\n",
+                      actLabel,
+                      fallConf,
+                      static_cast<unsigned long>(inferUs),
+                      static_cast<float>(inferUs) / 1000.0f);
 
         const bool isFall = (act == ACT_FALL && fallConf >= FALL_CONF_THRESHOLD);
         if (isFall && (nowMs - g_lastFallAlertMs >= FALL_COOLDOWN_MS)) {

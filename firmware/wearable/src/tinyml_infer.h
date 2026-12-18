@@ -6,7 +6,7 @@
 // đặt #define TINYML_ENABLE 1 và chỉnh tên header ở tinyml_infer.cpp.
 
 #ifndef TINYML_ENABLE
-#define TINYML_ENABLE 0
+#define TINYML_ENABLE 1
 #endif
 
 void tinymlInit();

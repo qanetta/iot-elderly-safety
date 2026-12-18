@@ -47,7 +47,7 @@ Thư viện Arduino export từ Edge Impulse đặt trong `lib/`. Ghi phiên b�
 
 | Phiên bản | Ngày export | Độ chính xác test | Ghi chú |
 | --- | --- | --- | --- |
-| | | | |
+| `wearable-fall_inferencing` v1.0.1 | 2026-12-18 | 98.3% val / 100.0% test (`float32`) | Spectral Analysis + Flatten (`2000 ms`, `50 Hz`), Quantized `int8` + EON Compiler |
 
 ## Minh chứng
 

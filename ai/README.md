@@ -10,7 +10,7 @@ ai/
 
 ## TinyML phát hiện ngã (T04, T05)
 
-- Edge Impulse project: <!-- dán link project -->
+- Edge Impulse project: https://studio.edgeimpulse.com/studio/1196429 (`wearable-fall`, deploy v1)
 - Lớp: `walk`, `sit`, `lie`, `fall`; 50 Hz; trục `ax,ay,az`.
 - Chia tập test theo người (người dùng để test không có trong tập train).
 - Dữ liệu công khai tham khảo: SisFall (Sucerquia et al., *Sensors*, 2017).
