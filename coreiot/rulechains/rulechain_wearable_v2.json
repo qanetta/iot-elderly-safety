@@ -11,7 +11,7 @@
     }
   },
   "metadata": {
-    "version": 6,
+    "version": 7,
     "firstNodeIndex": 0,
     "nodes": [
       {
@@ -85,7 +85,7 @@
         "configurationVersion": 0,
         "configuration": {
           "scriptLang": "JS",
-          "jsScript": "    if (msgType !== 'POST_TELEMETRY_REQUEST') {\r\n        return [];\r\n    }\r\n\r\n    var outputs = [];\r\n\r\n    if (msg.sos === true || msg.sos === 1 || msg.sos === '1') {\r\n        outputs.push('SOS');\r\n    }\r\n\r\n    if (\r\n        (msg.fall === true || msg.fall === 1 || msg.fall === '1') &&\r\n        Number(msg.fall_conf) >= 0.8\r\n    ) {\r\n        outputs.push('FALL');\r\n    }\r\n\r\n    if (Number(msg.battery) <= 20) {\r\n        outputs.push('LOW_BATTERY');\r\n    }\r\n\r\n    if (outputs.length === 0) {\r\n        outputs.push('NORMAL');\r\n    }\r\n\r\n    return outputs;",
+          "jsScript": "if (msgType !== 'POST_TELEMETRY_REQUEST') {\n        return [];\n    }\n\n    var sosActive =\n        msg.sos === true ||\n        msg.sos === 1 ||\n        msg.sos === '1';\n\n    var fallActive =\n        (msg.fall === true ||\n         msg.fall === 1 ||\n         msg.fall === '1') &&\n        Number(msg.fall_conf) >= 0.8;\n\n    var batteryLow = Number(msg.battery) <= 20;\n\n    var outputs = [];\n\n    if (sosActive) {\n        outputs.push('SOS_ACTIVE');\n    } else {\n        outputs.push('SOS_NORMAL');\n    }\n\n    if (fallActive) {\n        outputs.push('FALL_ACTIVE');\n    } else {\n        outputs.push('FALL_NORMAL');\n    }\n\n    if (batteryLow) {\n        outputs.push('LOW_BATTERY');\n    } else {\n        outputs.push('BATTERY_NORMAL');\n    }\n\n    return outputs;",
           "tbelScript": "function nextRelation(metadata, msg) {\n    return ['one','nine'];\n}\nif(msgType == 'POST_TELEMETRY_REQUEST') {\n    return ['two'];\n}\nreturn nextRelation(metadata, msg);"
         },
         "additionalInfo": {
@@ -144,8 +144,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 1166,
-          "layoutY": 139
+          "layoutX": 1165,
+          "layoutY": 137
         }
       },
       {
@@ -171,8 +171,65 @@
         },
         "additionalInfo": {
           "description": "",
+          "layoutX": 1156,
+          "layoutY": 214
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
+        "name": "ClearBatteryAlert",
+        "debugSettings": null,
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "   var details = {};\r\n\r\n    if (metadata.prevAlarmDetails) {\r\n        details = JSON.parse(metadata.prevAlarmDetails);\r\n        delete metadata.prevAlarmDetails;\r\n    }\r\n\r\n    details.alert = 'LOW_BATTERY_CLEARED';\r\n    details.battery = Number(msg.battery);\r\n    details.clearReason = 'Battery recovered';\r\n    details.threshold = 20;\r\n\r\n    return JSON.stringify(details);",
+          "alarmDetailsBuildTbel": "var details = {};\nif (metadata.prevAlarmDetails != null) {\n    details = JSON.parse(metadata.prevAlarmDetails);\n    //remove prevAlarmDetails from metadata\n    metadata.remove('prevAlarmDetails');\n    //now metadata is the same as it comes IN this rule node\n}\n\n\nreturn details;",
+          "alarmType": "BatteryAlert"
+        },
+        "additionalInfo": {
+          "description": "",
           "layoutX": 1154,
-          "layoutY": 220
+          "layoutY": 288
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
+        "name": "ClearSosAlert",
+        "debugSettings": null,
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "    var details = {};\r\n\r\n    if (metadata.prevAlarmDetails) {\r\n        details = JSON.parse(metadata.prevAlarmDetails);\r\n        delete metadata.prevAlarmDetails;\r\n    }\r\n\r\n    details.alert = 'SOS_CLEARED';\r\n    details.sos = 0;\r\n    details.clearReason = 'SOS released';\r\n\r\n    return JSON.stringify(details);",
+          "alarmDetailsBuildTbel": "    var details = {};\r\n\r\n    if (metadata.prevAlarmDetails) {\r\n        details = JSON.parse(metadata.prevAlarmDetails);\r\n        delete metadata.prevAlarmDetails;\r\n    }\r\n\r\n    details.alert = 'SOS_CLEARED';\r\n    details.sos = 0;\r\n    details.clearReason = 'SOS released';\r\n\r\n    return JSON.stringify(details);",
+          "alarmType": "SosAlert"
+        },
+        "additionalInfo": {
+          "description": "",
+          "layoutX": 1157,
+          "layoutY": 355
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
+        "name": "ClearFallAlert",
+        "debugSettings": null,
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "    var details = {};\r\n\r\n    if (metadata.prevAlarmDetails) {\r\n        details = JSON.parse(metadata.prevAlarmDetails);\r\n        delete metadata.prevAlarmDetails;\r\n    }\r\n\r\n    details.alert = 'FALL_CLEARED';\r\n    details.fall = 0;\r\n    details.fall_conf = Number(msg.fall_conf);\r\n    details.clearReason = 'Fall condition no longer detected';\r\n\r\n    return JSON.stringify(details);",
+          "alarmDetailsBuildTbel": "    var details = {};\r\n\r\n    if (metadata.prevAlarmDetails) {\r\n        details = JSON.parse(metadata.prevAlarmDetails);\r\n        delete metadata.prevAlarmDetails;\r\n    }\r\n\r\n    details.alert = 'SOS_CLEARED';\r\n    details.sos = 0;\r\n    details.clearReason = 'SOS released';\r\n\r\n    return JSON.stringify(details);",
+          "alarmType": "FallAlert"
+        },
+        "additionalInfo": {
+          "description": "",
+          "layoutX": 1157,
+          "layoutY": 426
         }
       }
     ],
@@ -200,12 +257,27 @@
       {
         "fromIndex": 3,
         "toIndex": 5,
-        "type": "SOS"
+        "type": "SOS_ACTIVE"
       },
       {
         "fromIndex": 3,
         "toIndex": 6,
-        "type": "FALL"
+        "type": "FALL_ACTIVE"
+      },
+      {
+        "fromIndex": 3,
+        "toIndex": 7,
+        "type": "BATTERY_NORMAL"
+      },
+      {
+        "fromIndex": 3,
+        "toIndex": 8,
+        "type": "SOS_NORMAL"
+      },
+      {
+        "fromIndex": 3,
+        "toIndex": 9,
+        "type": "FALL_NORMAL"
       }
     ],
     "ruleChainConnections": null
