@@ -1,8 +1,8 @@
-# Thiết bị đeo (Wearable-W01) – Người 1
+# Thiết bị đeo (Wearable-W01)
 
 ESP32-C3 SuperMini + MPU6050 + pin LiPo khoảng 1000 mAh + TP4056 có bảo vệ + công tắc gạt + nút SOS,
 lắp trên breadboard mini, đeo ở thắt lưng. Phát hiện ngã bằng TinyML, gửi sự kiện qua BLE tới Bridge.
-Mã điểm: **T03, T04, T05**. Tính năng: F01–F03.
+Mã điểm: **T03, T04, T05**.
 
 ## Cấu hình và nạp
 
@@ -47,7 +47,7 @@ Thư viện Arduino export từ Edge Impulse đặt trong `lib/`. Ghi phiên b�
 
 | Phiên bản | Ngày export | Độ chính xác test | Ghi chú |
 | --- | --- | --- | --- |
-| `wearable-fall_inferencing` v1.0.1 | 2026-12-18 | 98.3% val / 100.0% test (`float32`) | Spectral Analysis + Flatten (`2000 ms`, `50 Hz`), Quantized `int8` + EON Compiler |
+| `wearable-fall_inferencing` v1.0.1 | 2026-12-18 | 98.3% val / 100.0% test (`int8`) | Spectral Analysis + Flatten (`2000 ms`, `50 Hz`), Quantized `int8` + EON Compiler |
 
 ## Minh chứng
 

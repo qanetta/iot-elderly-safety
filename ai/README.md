@@ -1,4 +1,4 @@
-# AI – Người 1 (TinyML)
+# AI – TinyML
 
 ```
 ai/
@@ -12,7 +12,6 @@ ai/
 
 - Edge Impulse project: https://studio.edgeimpulse.com/studio/1196429 (`wearable-fall`, deploy v1)
 - Lớp: `walk`, `sit`, `lie`, `fall`; 50 Hz; trục `ax,ay,az`.
-- Chia tập test theo người (người dùng để test không có trong tập train).
 - Dữ liệu công khai tham khảo: SisFall (Sucerquia et al., *Sensors*, 2017).
 
 ### Thu dữ liệu không dây (`--ap` / `--udp`) hoặc Serial & chuẩn bị SisFall
@@ -32,5 +31,5 @@ ai/
 
 ## YOLO-pose trên Gateway (T09)
 
-Phần YOLO-pose (Người 3) nằm trong `gateway/vision/` và `gateway/experiments/`, không đặt ở `ai/`.
-Trọng số tự tải về khi chạy, không commit (`*.pt` đã ignore).
+Phần YOLO-pose nằm trong `gateway/vision/` và `gateway/experiments/`.
+Trọng số tự tải về khi chạy.

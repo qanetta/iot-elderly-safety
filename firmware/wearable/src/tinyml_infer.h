@@ -1,7 +1,7 @@
 #pragma once
 #include <stdint.h>
 
-// Khung suy luận TinyML trên thiết bị đeo (CV19, T04).
+// Khung suy luận TinyML trên thiết bị đeo (T04).
 // Khi export thư viện Arduino từ Edge Impulse vào firmware/wearable/lib/,
 // đặt #define TINYML_ENABLE 1 và chỉnh tên header ở tinyml_infer.cpp.
 

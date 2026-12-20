@@ -24,7 +24,7 @@
 #include <WiFiUdp.h>
 #endif
 
-// Thiết bị đeo (Wearable-W01, ESP32-C3 SuperMini) – Người 1 (CV16, CV19, CV30)
+// Thiết bị đeo (Wearable-W01, ESP32-C3 SuperMini)
 
 namespace {
 constexpr uint32_t SAMPLE_PERIOD_US = 1000000UL / SAMPLE_RATE_HZ;

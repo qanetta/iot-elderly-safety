@@ -6,8 +6,8 @@
 #include "protocol.h"
 
 #if TINYML_ENABLE
-// Sau khi export thư viện từ Edge Impulse (CV18) vào firmware/wearable/lib/,
-// sửa dòng include dưới đây đúng theo tên project Edge Impulse của nhóm.
+// Sau khi export thư viện từ Edge Impulse vào firmware/wearable/lib/,
+// sửa dòng include dưới đây đúng theo tên project Edge Impulse.
 #include <wearable-fall_inferencing.h>
 #endif
 
