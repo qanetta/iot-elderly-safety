@@ -39,6 +39,25 @@ Các tùy chọn khác:
 
 | File | Việc | Chạy từ thư mục `gateway` |
 | --- | --- | --- |
-| `fake_telemetry.py` | Gửi telemetry giả trực tiếp qua MQTT cho `Wearable-W01`; không test serial hoặc handler gateway | `python tools/fake_telemetry.py` |
+| `fake_telemetry.py` | Gửi telemetry giả trực tiếp qua MQTT cho một hoặc tất cả device; không test serial hoặc handler gateway | Xem bên dưới |
 | `test_rpc.py` | Gửi RPC test đến CoreIOT | `python tools/test_rpc.py` |
 | `test_imports.py` | Kiểm tra import các package gateway | `python tools/test_imports.py` |
+
+### Gửi telemetry giả trực tiếp qua MQTT
+
+Script đăng ký device và gửi thẳng lên CoreIOT, không cần Bridge hoặc COM ảo. Mặc định gửi cho cả bốn device:
+
+```powershell
+python tools/fake_telemetry.py
+```
+
+Chỉ gửi một loại telemetry:
+
+```powershell
+python tools/fake_telemetry.py --device wearable
+python tools/fake_telemetry.py --device room
+python tools/fake_telemetry.py --device camera
+python tools/fake_telemetry.py --device kitchen
+```
+
+`--interval 5` đặt khoảng cách giữa các batch tính bằng giây; `--count 10` gửi 10 batch rồi thoát. Mặc định chạy liên tục đến `Ctrl+C`. Cần cấu hình CoreIOT và `GATEWAY_TOKEN` hợp lệ trong `.env`. Script này kiểm tra đường MQTT trực tiếp, không đi qua `main.py`, serial, handler hoặc cập nhật dashboard local.
