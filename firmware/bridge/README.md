@@ -24,14 +24,52 @@ Gói lên Gateway, mỗi gói một dòng:
 {"type":"wearable","node_id":"W01","seq":1532,"activity":"walk","fall":0,"fall_conf":0.03,"battery":87,"sos":0}
 ```
 
-Lệnh từ Gateway xuống:
+Lệnh từ Gateway xuống (`id` không bắt buộc; có thì Bridge trả lại để Gateway trả lời RPC):
 
 ```json
-{"to":"R01","method":"setBuzzer","params":false}
+{"to":"R01","method":"setBuzzer","params":false,"id":7}
 ```
 
-Dòng bắt đầu bằng `#` là log gỡ lỗi, Gateway bỏ qua.
+Bridge gửi `CommandPacket` qua ESP-NOW, chờ `AckPacket` 300 ms, gửi lại tối đa 3 lần (cùng `seq`, trạm không thực hiện lại lệnh trùng),
+rồi in **một dòng kết quả** cho mỗi lệnh:
+
+```json
+{"type":"cmd_result","to":"R01","method":"setBuzzer","params":false,"id":7,"ok":1,"tries":1}
+{"type":"cmd_result","to":"R01","method":"setBuzzer","params":true,"ok":0,"tries":3,"err":"no_ack"}
+```
+
+| `err` | Ý nghĩa |
+| --- | --- |
+| `no_ack` | Gửi 3 lần không có ACK: trạm tắt, ngoài vùng phủ hoặc lệch kênh |
+| `unknown_node` | Bridge chưa nhận gói nào từ node đó nên chưa biết MAC (bật trạm trước, chờ gói đầu tiên) |
+| `bad_method`, `bad_to` | Sai tên lệnh (`setBuzzer`, `setLight`, `setValve`) hoặc sai `to` |
+| `busy` | Đang có 4 lệnh chờ |
+
+Sau lệnh thành công, trạm gửi ngay một gói `room` mới nên Gateway thấy `buzzer` đổi.
+Gateway bỏ qua dòng bắt đầu bằng `#` và các `type` nó không xử lý.
+
+Dòng bắt đầu bằng `#` là log gỡ lỗi, gồm cả báo mất gói theo `seq`:
+`# R01 mat 2 goi (seq 41..42), tong mat 2/120`.
 
 Các khóa `temp`, `hum`, `motion`, `door` chỉ in khi làm mở rộng F04.
-Lệnh `setBuzzer`: Bridge chờ `AckPacket` khoảng 300 ms, gửi lại tối đa 3 lần (CV24).
 Đóng serial monitor trước khi chạy Gateway (mỗi cổng serial chỉ một chương trình mở được).
+
+## Cấu trúc code
+
+| File | Việc |
+| --- | --- |
+| `src/main.cpp` | Vòng lặp: nhận gói ESP-NOW → in JSON; đọc dòng lệnh từ serial |
+| `src/espnow_link.*` | ESP-NOW: hàng đợi nhận, học MAC node theo `node_id`, đếm mất gói |
+| `src/commands.*` | Lệnh xuống node: hàng đợi 4 lệnh, chờ ACK, gửi lại, in `cmd_result` |
+
+Callback ESP-NOW chỉ copy gói vào hàng đợi; mọi việc in Serial làm trong `loop()`.
+Code build được cả Arduino core 2.x (`espressif32 @ 6.5.0`) và 3.x (callback khác chữ ký, chọn bằng `ESP_IDF_VERSION`).
+
+## Thử không cần Gateway
+
+```bash
+pio device monitor -p COMx -b 115200 --echo
+```
+
+Gõ (hoặc dán) rồi Enter: `{"to":"R01","method":"setBuzzer","params":true}` → LED D13 trên trạm sáng
+(còi kêu nếu `QUIET_MODE 0`), Bridge in `cmd_result` với `"ok":1` rồi một dòng `room` có `"buzzer":1`.

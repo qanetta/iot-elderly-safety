@@ -1,0 +1,55 @@
+# MAC tram bao dong: 10:20:BA:06:16:C8, kenh 6
+# Gui toi Bridge: 10:20:BA:06:55:C0
+# Nut D9 = 'Toi on' (tat coi + gui ok_pressed). Thu tren serial: 1/0 coi, s gui trang thai
+# gui room seq=1 buzzer=0 ok_pressed=0
+# gui toi Bridge THAT BAI (tong 1# gui room seq=57 buzzer=1 ok_pressed=0
+# gui room seq=58 buzzer# gui room seq=60 buzzer=1 ok_pressed=0
+# gui room seq=61 buzzer=1 ok_pressed=0
+Disconnected (ClearCommError failed (PermissionError(13, 'The device does not recognize the command.', None, 22)))
+Reconnecting to COM9     Connected!
+# Tram bao dong R01 khoi dong, protocol v1, QUIET_MODE (coi im, chi LED)
+# MAC tram bao dong: 10:20:BA:06:16:C8, kenh 6
+# Gui toi Bridge: 10:20:BA:06:55:C0
+# Nut D9 = 'Toi on' (tat coi + gui ok_pressed). Thu tren serial: 1/0 coi, s gui trang thai
+# gui room seq=1 buzzer=0 ok_pressed=0
+# gui room seq=2 buzzer=0 ok_pres# gui room seq=5 buzzer=0 ok_pressed=0
+# gui room seq=6 buzzer=0 ok_pressed=0
+# gui room seq=7 buzzer=0 ok_pressed=0
+# gui room seq=8 buzzer=0 ok_pressed=0
+# gui room seq=9 buzzer=0 ok_pressed=0
+# nut 'Toi on' duoc nhan
+# coi = TAT
+# gui room seq=10 buzzer=0 ok_pressed=1
+# nut 'Toi on' duoc nhan
+# coi = TAT
+# gui room seq=11 buzzer=0 ok_pressed=1
+# nut 'Toi on' duoc nhan
+# coi = TAT
+# gui room seq=12 buzzer=0 ok_pressed=1
+# gui room seq=13 buzzer=0 ok_pressed=0
+# nhan lenh setBuzzer(1) seq=1
+# coi = BAT (QUIET_MODE: chi LED)
+# gui room seq=15 buzzer=1 ok_pressed=0
+# gui room seq=16 buzzer=1 ok_pressed=0
+# gui room seq=17 buzzer=1 ok_pressed=0
+# gui room seq=18 buzzer=1 ok_pressed=0
+# nhan lenh setLight(1) seq=2
+# den = BAT
+# gui room seq=20 buzzer=1 ok_pressed=0
+# nhan lenh setLight(0) seq=3
+# den = TAT
+# gui room seq=22 buzzer=1 ok_pressed=0
+# nhan lenh setLight(0) seq=4
+# den = TAT
+# gui room seq=24 buzzer=1 ok_pressed=0
+# nut 'Toi on' duoc nhan
+# coi = TAT
+# gui room seq=25 buzzer=0 ok_pressed=1
+# nut 'Toi on' duoc nhan
+# coi = TAT
+# gui room seq=26 buzzer=0 ok_pressed=1
+# gui room seq=27 buzzer=0 ok_pressed=0
+# nhan lenh setBuzzer(1) seq=5
+# coi = BAT (QUIET_MODE: chi LED)
+# gui room seq=29 buzzer=1 ok_pressed=0
+# gui room seq=30 buzzer=1 ok_pressed=0
