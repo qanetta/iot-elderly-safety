@@ -13,7 +13,7 @@ import logging
 from typing import Iterator, Dict, Any, Optional
 
 import config
-from serial_bridge import read_packets, send_command as serial_send_command
+from serial_bridge import read_packets, send_command as serial_send_command, complete_cmd_result
 from coreiot_client import (
     connect,
     connect_device,
@@ -63,8 +63,8 @@ def handle_rpc(device: str, method: str, params: Any) -> Any:
     """Callback RPC từ CoreIOT -> chuyển xuống Bridge qua serial."""
     logger.info(f"RPC received: device={device}, method={method}, params={params}")
     try:
-        serial_send_command(device, method, params)
-        return {"status": "sent"}
+        result = serial_send_command(device, method, params)
+        return result
     except Exception as e:
         logger.error(f"Failed to send RPC to Bridge: {e}")
         return {"status": "error", "message": str(e)}
@@ -87,8 +87,12 @@ def process_packet(packet: Dict[str, Any]) -> None:
         db_initialized = True
 
     ptype = packet.get("type")
+    if ptype == "cmd_result":
+        # Phan hoi lenh tu Bridge: tra ket qua cho RPC dang cho, bo qua xu ly thuong.
+        complete_cmd_result(packet)
+        return
     if ptype not in DEVICE_TYPES:
-        logger.warning(f"Unknown packet type: {ptype}")
+        logger.debug(f"Unknown packet type: {ptype}")
         return
 
     device_type = DEVICE_TYPES[ptype]
