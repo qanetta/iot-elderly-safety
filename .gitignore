@@ -2,6 +2,8 @@
 .pio/
 **/.vscode/*
 !/.vscode/extensions.json
+firmware/**/logs/
+firmware/**/*.log
 
 # ===== Bí mật – KHÔNG BAO GIỜ commit =====
 config.h
