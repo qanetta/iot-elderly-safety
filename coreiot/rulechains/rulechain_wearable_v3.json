@@ -11,27 +11,9 @@
     }
   },
   "metadata": {
-    "version": 7,
-    "firstNodeIndex": 0,
+    "version": 4,
+    "firstNodeIndex": 7,
     "nodes": [
-      {
-        "type": "org.thingsboard.rule.engine.filter.TbMsgTypeFilterNode",
-        "name": "Message Type Filter",
-        "debugSettings": null,
-        "singletonMode": false,
-        "queueName": null,
-        "configurationVersion": 0,
-        "configuration": {
-          "messageTypes": [
-            "POST_TELEMETRY_REQUEST"
-          ]
-        },
-        "additionalInfo": {
-          "description": "",
-          "layoutX": 258,
-          "layoutY": 262
-        }
-      },
       {
         "type": "org.thingsboard.rule.engine.telemetry.TbMsgTimeseriesNode",
         "name": "SaveTimeSeries",
@@ -48,8 +30,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 460,
-          "layoutY": 142
+          "layoutX": 486,
+          "layoutY": 28
         }
       },
       {
@@ -72,8 +54,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 685,
-          "layoutY": 254
+          "layoutX": 745,
+          "layoutY": 25
         }
       },
       {
@@ -90,8 +72,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 891,
-          "layoutY": 143
+          "layoutX": 883,
+          "layoutY": 128
         }
       },
       {
@@ -117,62 +99,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 1137,
-          "layoutY": 35
-        }
-      },
-      {
-        "type": "org.thingsboard.rule.engine.action.TbCreateAlarmNode",
-        "name": "SosAlert",
-        "debugSettings": null,
-        "singletonMode": false,
-        "queueName": null,
-        "configurationVersion": 0,
-        "configuration": {
-          "scriptLang": "JS",
-          "alarmDetailsBuildJs": "    return JSON.stringify({\r\n        alert: 'SOS',\r\n        message: 'Người dùng nhấn nút SOS',\r\n        deviceName: metadata.deviceName || metadata.name || 'Wearable-W01',\r\n        sos: msg.sos,\r\n        activity: msg.activity,\r\n        msgType: msgType\r\n    });",
-          "alarmDetailsBuildTbel": "var details = {};\nif (metadata.prevAlarmDetails != null) {\n    details = JSON.parse(metadata.prevAlarmDetails);\n    //remove prevAlarmDetails from metadata\n    metadata.remove('prevAlarmDetails');\n    //now metadata is the same as it comes IN this rule node\n}\n\n\nreturn details;",
-          "useMessageAlarmData": false,
-          "overwriteAlarmDetails": false,
-          "alarmType": "SosAlert",
-          "severity": "CRITICAL",
-          "propagate": false,
-          "relationTypes": [],
-          "propagateToOwner": false,
-          "propagateToTenant": false,
-          "dynamicSeverity": false
-        },
-        "additionalInfo": {
-          "description": "",
-          "layoutX": 1165,
-          "layoutY": 137
-        }
-      },
-      {
-        "type": "org.thingsboard.rule.engine.action.TbCreateAlarmNode",
-        "name": "FallAlert",
-        "debugSettings": null,
-        "singletonMode": false,
-        "queueName": null,
-        "configurationVersion": 0,
-        "configuration": {
-          "scriptLang": "JS",
-          "alarmDetailsBuildJs": "    return JSON.stringify({\r\n        alert: 'FALL',\r\n        message: 'Phát hiện té ngã',\r\n        deviceName: metadata.deviceName || metadata.name || 'Wearable-W01',\r\n        fall: msg.fall,\r\n        fall_conf: Number(msg.fall_conf),\r\n        threshold: 0.8,\r\n        activity: msg.activity,\r\n        msgType: msgType\r\n    });",
-          "alarmDetailsBuildTbel": "    return JSON.stringify({\r\n        alert: 'FALL',\r\n        message: 'Phát hiện té ngã',\r\n        deviceName: metadata.deviceName || metadata.name || 'Wearable-W01',\r\n        fall: msg.fall,\r\n        fall_conf: Number(msg.fall_conf),\r\n        threshold: 0.8,\r\n        activity: msg.activity,\r\n        msgType: msgType\r\n    });",
-          "useMessageAlarmData": false,
-          "overwriteAlarmDetails": false,
-          "alarmType": "FallAlert",
-          "severity": "CRITICAL",
-          "propagate": false,
-          "relationTypes": [],
-          "propagateToOwner": false,
-          "propagateToTenant": false,
-          "dynamicSeverity": false
-        },
-        "additionalInfo": {
-          "description": "",
-          "layoutX": 1156,
-          "layoutY": 214
+          "layoutX": 1122,
+          "layoutY": 67
         }
       },
       {
@@ -190,46 +118,70 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 1154,
-          "layoutY": 288
+          "layoutX": 1139,
+          "layoutY": 193
         }
       },
       {
-        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
-        "name": "ClearSosAlert",
+        "type": "org.thingsboard.rule.engine.action.TbCreateAlarmNode",
+        "name": "InactivityAlarm",
         "debugSettings": null,
         "singletonMode": false,
         "queueName": null,
         "configurationVersion": 0,
         "configuration": {
           "scriptLang": "JS",
-          "alarmDetailsBuildJs": "    var details = {};\r\n\r\n    if (metadata.prevAlarmDetails) {\r\n        details = JSON.parse(metadata.prevAlarmDetails);\r\n        delete metadata.prevAlarmDetails;\r\n    }\r\n\r\n    details.alert = 'SOS_CLEARED';\r\n    details.sos = 0;\r\n    details.clearReason = 'SOS released';\r\n\r\n    return JSON.stringify(details);",
-          "alarmDetailsBuildTbel": "    var details = {};\r\n\r\n    if (metadata.prevAlarmDetails) {\r\n        details = JSON.parse(metadata.prevAlarmDetails);\r\n        delete metadata.prevAlarmDetails;\r\n    }\r\n\r\n    details.alert = 'SOS_CLEARED';\r\n    details.sos = 0;\r\n    details.clearReason = 'SOS released';\r\n\r\n    return JSON.stringify(details);",
-          "alarmType": "SosAlert"
+          "alarmDetailsBuildJs": "function Details(msg, metadata, msgType) {\r\n    return JSON.stringify({\r\n        alert: 'WEARABLE_INACTIVE',\r\n        message: 'Mất tín hiệu Wearable-W01 quá 2 phút',\r\n        timeoutMs: 120000,\r\n        inactivityAt: metadata.ts || Date.now(),\r\n        msgType: msgType\r\n    });\r\n}",
+          "alarmDetailsBuildTbel": "var details = {};\nif (metadata.prevAlarmDetails != null) {\n    details = JSON.parse(metadata.prevAlarmDetails);\n    //remove prevAlarmDetails from metadata\n    metadata.remove('prevAlarmDetails');\n    //now metadata is the same as it comes IN this rule node\n}\n\n\nreturn details;",
+          "useMessageAlarmData": false,
+          "overwriteAlarmDetails": false,
+          "alarmType": "InactivityAlarm",
+          "severity": "CRITICAL",
+          "propagate": false,
+          "relationTypes": [],
+          "propagateToOwner": false,
+          "propagateToTenant": false,
+          "dynamicSeverity": false
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 1157,
-          "layoutY": 355
+          "layoutX": 574,
+          "layoutY": 272
         }
       },
       {
         "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
-        "name": "ClearFallAlert",
+        "name": "ClearInactivityAlarm",
         "debugSettings": null,
         "singletonMode": false,
         "queueName": null,
         "configurationVersion": 0,
         "configuration": {
           "scriptLang": "JS",
-          "alarmDetailsBuildJs": "    var details = {};\r\n\r\n    if (metadata.prevAlarmDetails) {\r\n        details = JSON.parse(metadata.prevAlarmDetails);\r\n        delete metadata.prevAlarmDetails;\r\n    }\r\n\r\n    details.alert = 'FALL_CLEARED';\r\n    details.fall = 0;\r\n    details.fall_conf = Number(msg.fall_conf);\r\n    details.clearReason = 'Fall condition no longer detected';\r\n\r\n    return JSON.stringify(details);",
-          "alarmDetailsBuildTbel": "    var details = {};\r\n\r\n    if (metadata.prevAlarmDetails) {\r\n        details = JSON.parse(metadata.prevAlarmDetails);\r\n        delete metadata.prevAlarmDetails;\r\n    }\r\n\r\n    details.alert = 'SOS_CLEARED';\r\n    details.sos = 0;\r\n    details.clearReason = 'SOS released';\r\n\r\n    return JSON.stringify(details);",
-          "alarmType": "FallAlert"
+          "alarmDetailsBuildJs": "    var details = {};\r\n\r\n    if (metadata.prevAlarmDetails) {\r\n        try {\r\n            details = JSON.parse(metadata.prevAlarmDetails);\r\n        } catch (e) {}\r\n    }\r\n\r\n    details.alert = 'WEARABLE_INACTIVE_CLEARED';\r\n    details.message = 'Wearable-W01 đã kết nối trở lại';\r\n    details.timeoutMs = 120000;\r\n    details.clearReason = 'ACTIVITY_EVENT';\r\n    details.msgType = msgType;\r\n\r\n    return JSON.stringify(details);",
+          "alarmDetailsBuildTbel": "    var details = {};\r\n\r\n    if (metadata.prevAlarmDetails) {\r\n        try {\r\n            details = JSON.parse(metadata.prevAlarmDetails);\r\n        } catch (e) {}\r\n    }\r\n\r\n    details.alert = 'WEARABLE_INACTIVE_CLEARED';\r\n    details.message = 'Wearable-W01 đã kết nối trở lại';\r\n    details.timeoutMs = 120000;\r\n    details.clearReason = 'ACTIVITY_EVENT';\r\n    details.msgType = msgType;\r\n\r\n    return JSON.stringify(details);",
+          "alarmType": "InactivityAlarm"
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 1157,
-          "layoutY": 426
+          "layoutX": 577,
+          "layoutY": 157
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbMsgTypeSwitchNode",
+        "name": "MessageTypeSwitch",
+        "debugSettings": null,
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 0,
+        "configuration": {
+          "version": 0
+        },
+        "additionalInfo": {
+          "description": "",
+          "layoutX": 272,
+          "layoutY": 165
         }
       }
     ],
@@ -237,47 +189,37 @@
       {
         "fromIndex": 0,
         "toIndex": 1,
-        "type": "True"
+        "type": "Success"
       },
       {
         "fromIndex": 1,
         "toIndex": 2,
-        "type": "Success"
+        "type": "True"
       },
       {
         "fromIndex": 2,
         "toIndex": 3,
-        "type": "True"
-      },
-      {
-        "fromIndex": 3,
-        "toIndex": 4,
         "type": "LOW_BATTERY"
       },
       {
-        "fromIndex": 3,
-        "toIndex": 5,
-        "type": "SOS_ACTIVE"
-      },
-      {
-        "fromIndex": 3,
-        "toIndex": 6,
-        "type": "FALL_ACTIVE"
-      },
-      {
-        "fromIndex": 3,
-        "toIndex": 7,
+        "fromIndex": 2,
+        "toIndex": 4,
         "type": "BATTERY_NORMAL"
       },
       {
-        "fromIndex": 3,
-        "toIndex": 8,
-        "type": "SOS_NORMAL"
+        "fromIndex": 7,
+        "toIndex": 0,
+        "type": "Post telemetry"
       },
       {
-        "fromIndex": 3,
-        "toIndex": 9,
-        "type": "FALL_NORMAL"
+        "fromIndex": 7,
+        "toIndex": 5,
+        "type": "Inactivity Event"
+      },
+      {
+        "fromIndex": 7,
+        "toIndex": 6,
+        "type": "Activity Event"
       }
     ],
     "ruleChainConnections": null
