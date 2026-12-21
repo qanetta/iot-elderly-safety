@@ -8,9 +8,8 @@ main.py chỉ chứa luồng chạy THẬT. Code giả lập để ở tools/, t
 import sys
 import threading
 import time
-import json
 import logging
-from typing import Iterator, Dict, Any, Optional
+from typing import Dict, Any
 
 import config
 from serial_bridge import read_packets, send_command as serial_send_command, complete_cmd_result
@@ -24,6 +23,7 @@ from coreiot_client import (
 from handlers.room import handle_room_packet
 from handlers.wearable import handle_wearable_packet
 from handlers.camera import handle_camera_packet
+from handlers.kitchen import handle_kitchen_packet
 from storage import init_db, save_telemetry, save_event, flush_pending
 from alert import alert_manager
 from vision import vision_processor
@@ -39,6 +39,14 @@ DEVICE_TYPES = {
     "room": "Room",
     "wearable": "Wearable",
     "camera": "Camera",
+    "kitchen": "Kitchen",
+}
+
+DEFAULT_NODE_IDS = {
+    "room": "R01",
+    "wearable": "W01",
+    "camera": "C01",
+    "kitchen": "K01",
 }
 
 db_initialized = False
@@ -47,10 +55,10 @@ db_initialized = False
 def setup_coreiot() -> None:
     """Kết nối các thiết bị con lên CoreIOT Gateway."""
     for device_id, device_type in [
-        ("Gateway-Home", "Gateway"),
         ("Wearable-W01", "Wearable"),
         ("Room-R01", "Room"),
         ("Camera-C01", "Camera"),
+        ("Kitchen-K01", "Kitchen"),
     ]:
         try:
             connect_device(device_id, device_type)
@@ -96,7 +104,8 @@ def process_packet(packet: Dict[str, Any]) -> None:
         return
 
     device_type = DEVICE_TYPES[ptype]
-    device_id = f"{device_type}-{packet.get('node_id', 'W01' if ptype == 'wearable' else 'R01' if ptype == 'room' else 'C01')}"
+    node_id = packet.get("node_id") or DEFAULT_NODE_IDS[ptype]
+    device_id = f"{device_type}-{node_id}"
     ts = int(time.time() * 1000)
 
     try:
@@ -106,6 +115,8 @@ def process_packet(packet: Dict[str, Any]) -> None:
             telemetry = handle_wearable_packet(packet)
         elif ptype == "camera":
             telemetry = handle_camera_packet(packet)
+        elif ptype == "kitchen":
+            telemetry = handle_kitchen_packet(packet)
         else:
             telemetry = {}
 
@@ -117,13 +128,12 @@ def process_packet(packet: Dict[str, Any]) -> None:
             except Exception as e:
                 logger.error(f"Send failed, saving pending: {e}")
                 save_telemetry(device_id, {"ts": ts, "values": telemetry})
-                save_event("error", f"Send failed: {e}", packet)
                 raise
 
             if ptype == "wearable" and telemetry.get("fall"):
                 alert_manager.trigger_fall(device_id, telemetry.get("fall_conf", 0))
             elif ptype == "room" and telemetry.get("ok_pressed"):
-                alert_manager.cancel(device_id)
+                alert_manager.cancel()
 
     except Exception as e:
         logger.error(f"Error processing packet: {e}")

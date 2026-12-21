@@ -40,11 +40,10 @@ ATTRIBUTES_RESPONSE_TOPIC = "v1/devices/me/attributes/response"
 GATEWAY_DEVICE = "Gateway-Home"
 
 DEFAULT_DEVICE_TYPES = {
-    "Wearable-W01": "wearable",
-    "Room-R01": "room",
-    "Camera-C01": "camera",
-    "Kitchen-K01": "kitchen",
-    "Gateway-Home": "gateway",
+    "Wearable-W01": "Wearable",
+    "Room-R01": "Room",
+    "Camera-C01": "Camera",
+    "Kitchen-K01": "Kitchen",
 }
 
 # Khóa telemetry theo thiết bị (tham khảo spec 2.3 Telemetry keys; handlers tự chốt giá trị)

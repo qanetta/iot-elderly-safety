@@ -1,4 +1,4 @@
-"""Handler cho Room-R01. Telemetry: buzzer, ok_pressed."""
+"""Handler cho Room-R01."""
 
 
 def handle_room_packet(packet: dict) -> dict:
@@ -6,4 +6,8 @@ def handle_room_packet(packet: dict) -> dict:
     return {
         "buzzer": packet.get("buzzer", 0),
         "ok_pressed": packet.get("ok_pressed", 0),
+        "temp": packet.get("temp", 0),
+        "hum": packet.get("hum", 0),
+        "motion": packet.get("motion", 0),
+        "door": packet.get("door", 0),
     }
