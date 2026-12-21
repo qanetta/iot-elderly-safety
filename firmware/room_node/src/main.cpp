@@ -1,7 +1,8 @@
 // Trạm báo động (Room-R01) – Người 2
 // CV10, CV20, CV23, CV24: còi, LED, nút "Tôi ổn"; gửi RoomPacket qua ESP-NOW tới Bridge (nhịp 10 s);
 // nhận CommandPacket (setBuzzer, setLight) từ Gateway qua Bridge và trả AckPacket.
-// Còn lại cho nhánh sau: Wi-Fi cùng kênh + webserver (CV11, CV22).
+// CV11, CV22: Wi-Fi cùng kênh với ESP-NOW (nối hotspot/router, không được thì tự phát Wi-Fi)
+// và webserver xem trạng thái, tắt còi, lịch sử "Tôi ổn" ngay cả khi mất Internet (T07).
 
 #include <Arduino.h>
 #if __has_include("config.h")
@@ -10,8 +11,11 @@
 #error "Chua co include/config.h: copy include/config.example.h thanh config.h roi dien"
 #endif
 #include "espnow_link.h"
+#include "event_log.h"
 #include "protocol.h"
 #include "station_io.h"
+#include "web_server.h"
+#include "wifi_setup.h"
 
 namespace {
 // Lệnh gửi lại (Bridge không nhận được ACK) có cùng seq: chỉ trả ACK lại, không thực hiện lần nữa.
@@ -47,12 +51,34 @@ void handleCommand(const CommandPacket& cmd) {
   Serial.printf("# nhan lenh %s(%u) seq=%lu\n", methodName(cmd.method), cmd.param,
                 static_cast<unsigned long>(cmd.hdr.seq));
   switch (cmd.method) {
-    case CMD_SET_BUZZER: ioSetBuzzer(cmd.param != 0); break;
-    case CMD_SET_LIGHT: ioSetLight(cmd.param != 0); break;
+    case CMD_SET_BUZZER:
+      ioSetBuzzer(cmd.param != 0);
+      eventAdd(cmd.param ? EV_BUZZER_ON_CMD : EV_BUZZER_OFF_CMD);
+      break;
+    case CMD_SET_LIGHT:
+      ioSetLight(cmd.param != 0);
+      eventAdd(cmd.param ? EV_LIGHT_ON_CMD : EV_LIGHT_OFF_CMD);
+      break;
     default: Serial.println("# lenh khong ho tro tren tram bao dong"); return;
   }
   // Báo trạng thái mới ngay để Gateway/CoreIOT thấy buzzer đổi
   espnowSendRoom(ioBuzzerOn(), false);
+}
+
+// "Tôi ổn" từ nút thật hoặc từ web: tắt còi và gửi ok_pressed = 1 để Gateway hủy cảnh báo đang chờ
+void okPressed(bool fromWeb) {
+  Serial.println(fromWeb ? "# bam 'Toi on' tren web" : "# nut 'Toi on' duoc nhan");
+  ioSetBuzzer(false);
+  eventAdd(fromWeb ? EV_OK_WEB : EV_OK_BUTTON);
+  espnowSendRoom(false, true);
+}
+
+// "Tắt còi" trên web: chỉ tắt còi tại chỗ, không gửi ok_pressed
+void buzzerOffWeb() {
+  Serial.println("# tat coi tren web");
+  ioSetBuzzer(false);
+  eventAdd(EV_BUZZER_OFF_WEB);
+  espnowSendRoom(false, false);
 }
 
 // Thử nhanh bằng serial monitor của trạm: 1/0 bật/tắt còi, s gửi trạng thái
@@ -73,11 +99,14 @@ void setup() {
   Serial.printf("# Tram bao dong %s khoi dong, protocol v%d%s\n", NODE_ID, PROTOCOL_VERSION,
                 QUIET_MODE ? ", QUIET_MODE (coi im, chi LED)" : "");
 
+  wifiSetup();  // phải chạy trước ESP-NOW: quyết định kênh radio
   if (!espnowInit()) {
     Serial.println("# ESP-NOW loi, dung lai");
     while (true) delay(1000);
   }
   Serial.println("# Nut D9 = 'Toi on' (tat coi + gui ok_pressed). Thu tren serial: 1/0 coi, s gui trang thai");
+  webInit({okPressed, buzzerOffWeb});
+  eventAdd(EV_BOOT);
   espnowSendRoom(false, false);  // gói đầu tiên: Bridge học MAC của trạm từ gói này
 }
 
@@ -85,17 +114,15 @@ void loop() {
   CommandPacket cmd;
   while (espnowPollCommand(cmd)) handleCommand(cmd);
 
-  if (ioButtonPressed()) {
-    Serial.println("# nut 'Toi on' duoc nhan");
-    ioSetBuzzer(false);
-    espnowSendRoom(false, true);
-  }
+  if (ioButtonPressed()) okPressed(false);
 
   handleSerialTest();
 
   // Nhịp tín hiệu: gửi trạng thái nếu đã HEARTBEAT_MS không gửi gì
   if (millis() - espnowLastSentMs() >= HEARTBEAT_MS) espnowSendRoom(ioBuzzerOn(), false);
 
+  wifiLoop();
+  webLoop();
   espnowPrintLogs();
-  delay(5);
+  delay(2);
 }

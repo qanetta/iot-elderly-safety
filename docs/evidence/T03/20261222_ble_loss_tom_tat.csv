@@ -1,0 +1,2 @@
+ngay_gio,distance_m,seq,expected,received,lost,loss_rate_pct,ngat_ket_noi,thoi_gian_s,file
+2026-12-22T00:26:33.884,1,15..514,500,500,0,0.0,0,107.5,20261222_ble_loss_gan_1m.csv
