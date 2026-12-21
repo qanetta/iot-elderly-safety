@@ -67,3 +67,16 @@ Dự kiến, Người 3 chốt và cập nhật bảng này trước khi ngườ
 | `coreiot_client` | `send_telemetry(device, values, ts=None)` | `v1/gateway/telemetry`, tự gắn `ts` nếu thiếu |
 | `coreiot_client` | `on_rpc(callback)` | `callback(device, method, params) -> result` |
 | `coreiot_client` | `on_shared_attributes(callback)` | `callback(attrs)` khi `alert_wait_ok_sec`, `escalate_sec` đổi |
+| `web` | `update_device_state(device, {"ts": ms, "values": {...}})` | Trạng thái mới nhất cho trang Giám sát (T10) |
+| `web` | `update_camera_frame(result, frame)` | Callback của `vision_processor`: làm mờ mặt, nén JPEG cho `/video` |
+| `web` | `run_web()` | Chạy Flask ở `WEB_PORT`; trang `/`, API `/api/state`, `/api/command`, `/api/ack`, luồng `/video` |
+| `alert` | `alert_manager.active_alerts() -> list[dict]` | Cảnh báo đang mở (thiết bị, mức, số giây) cho trang Giám sát |
+
+## Trang Giám sát (T10)
+
+Mở `http://localhost:5000` (hoặc `http://<IP laptop>:5000` từ điện thoại cùng Wi-Fi) khi `main.py` đang chạy.
+Trang tự cập nhật mỗi 2 s: banner trạng thái (bình thường / ngã / mức 1 / mức 2 / SOS / mất kết nối),
+thiết bị (kết nối khi có gói trong 30 s gần nhất), camera đã làm mờ mặt, 15 sự kiện gần nhất,
+nút Bật/Tắt còi trạm và nút "Đã kiểm tra, ông/bà ổn" (đóng cảnh báo, tắt còi).
+
+Chạy thử không cần Bridge, CoreIOT: `python tools/web_demo.py` (giả lập ngã sau 15 s; thêm `--camera` để bật webcam).

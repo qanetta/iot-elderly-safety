@@ -27,7 +27,7 @@ from handlers.kitchen import handle_kitchen_packet
 from storage import init_db, save_telemetry, save_event, flush_pending
 from alert import alert_manager
 from vision import vision_processor
-from web import run_web, update_device_state
+from web import run_web, update_device_state, update_camera_frame
 
 logging.basicConfig(
     level=logging.INFO,
@@ -183,6 +183,7 @@ def main() -> None:
     init_db()
 
     on_rpc(handle_rpc)
+    vision_processor.on_result(update_camera_frame)  # khung hinh da lam mo cho trang Giam sat (T10)
     on_shared_attributes(handle_shared_attributes)
 
     # Register callbacks before the network loop can deliver messages.
