@@ -61,6 +61,22 @@ class AlertManager:
 				{"device": cancelled_device},
 			)
 
+	def active_alerts(self) -> list[dict]:
+		"""Danh sách cảnh báo đang mở, cho trang Giám sát (T10)."""
+		now = time.monotonic()
+		with self._lock:
+			return [
+				{
+					"device": device_id,
+					"stage": alert.stage,
+					"confidence": alert.confidence,
+					"elapsed_sec": round(now - alert.started_at, 1),
+					"wait_ok_sec": self._wait_ok_sec,
+					"escalate_sec": self._escalate_sec,
+				}
+				for device_id, alert in self._alerts.items()
+			]
+
 	def run(self) -> None:
 		while True:
 			now = time.monotonic()

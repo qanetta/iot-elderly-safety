@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giám sát – Người cao tuổi</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='monitor.css') }}">
+</head>
+<body>
+<header>
+  <h1>Giám sát tại nhà</h1>
+  <span id="clock" class="muted"></span>
+</header>
+
+<section id="banner" class="banner ok">
+  <div class="banner-title" id="banner-title">Đang tải…</div>
+  <div class="banner-sub" id="banner-sub"></div>
+  <button id="btn-ack" class="btn btn-white" hidden>Đã kiểm tra, ông/bà ổn</button>
+</section>
+
+<main class="grid">
+  <section class="card cam">
+    <h2>Camera <span class="muted small">(đã làm mờ khuôn mặt)</span></h2>
+    <div class="cam-box">
+      <img id="cam-img" alt="" hidden>
+      <div id="cam-off" class="cam-off">Camera chưa chạy</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Thiết bị</h2>
+    <div id="devices"></div>
+  </section>
+
+  <section class="card">
+    <h2>Sự kiện gần đây</h2>
+    <ul id="events" class="events"></ul>
+  </section>
+</main>
+
+<footer class="muted small" id="footer">Gateway · web local, không cần Internet</footer>
+<script src="{{ url_for('static', filename='monitor.js') }}"></script>
+</body>
+</html>
