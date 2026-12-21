@@ -61,6 +61,7 @@ Các khóa `temp`, `hum`, `motion`, `door` chỉ in khi làm mở rộng F04.
 | `src/main.cpp` | Vòng lặp: nhận gói ESP-NOW → in JSON; đọc dòng lệnh từ serial |
 | `src/espnow_link.*` | ESP-NOW: hàng đợi nhận, học MAC node theo `node_id`, đếm mất gói |
 | `src/commands.*` | Lệnh xuống node: hàng đợi 4 lệnh, chờ ACK, gửi lại, in `cmd_result` |
+| `src/ble_link.*` | BLE client nhận `WearablePacket` từ thiết bị đeo W01, ghi `AckPacket`, in dòng `wearable` (CV31) |
 
 Callback ESP-NOW chỉ copy gói vào hàng đợi; mọi việc in Serial làm trong `loop()`.
 Code build được cả Arduino core 2.x (`espressif32 @ 6.5.0`) và 3.x (callback khác chữ ký, chọn bằng `ESP_IDF_VERSION`).
@@ -73,3 +74,48 @@ pio device monitor -p COMx -b 115200 --echo
 
 Gõ (hoặc dán) rồi Enter: `{"to":"R01","method":"setBuzzer","params":true}` → LED D13 trên trạm sáng
 (còi kêu nếu `QUIET_MODE 0`), Bridge in `cmd_result` với `"ok":1` rồi một dòng `room` có `"buzzer":1`.
+
+## BLE từ thiết bị đeo (CV31)
+
+Bridge là **BLE client** (NimBLE 1.4.2, cùng phiên bản với `firmware/wearable`), thiết bị đeo là server.
+Bridge tự quét tìm thiết bị quảng bá `BLE_SERVICE_UUID` (tên `W01-Wearable`), kết nối, đăng ký notify;
+mất kết nối thì tự tìm lại. UUID lấy từ `common/protocol.h`.
+
+Mỗi `WearablePacket` nhận được: Bridge **ghi `AckPacket`** (`ack_seq` = `seq` của gói) rồi in một dòng:
+
+```json
+{"type":"wearable","node_id":"W01","seq":12,"activity":"fall","fall":1,"fall_conf":0.93,"battery":87,"sos":0}
+```
+
+Thiết bị đeo chưa nhận ACK sẽ gửi lại gói **cùng `seq`**: Bridge ACK lại nhưng **không in trùng**
+(log `# [BLE] Goi lap seq=...`). Mất gói và khởi động lại được báo bằng dòng `#` như với trạm.
+
+BLE và ESP-NOW chạy cùng lúc trên một radio (coexistence của ESP32-S3); quét BLE dùng cửa sổ 50/100 ms.
+
+### Thử
+
+| Thử | Bridge in |
+| --- | --- |
+| Bật thiết bị đeo (`DATA_FORWARDER_MODE 0`) | `# [BLE] Thay thiet bi deo ...`, `# [BLE] Da ket noi ...`; sau đó dòng `wearable` mỗi 10 s |
+| Gõ `fall` trong monitor thiết bị đeo | Dòng `wearable` có `"activity":"fall","fall":1`; thiết bị đeo in `Nhan ACK hop le cho seq=...` |
+| Gõ `sos` | Dòng có `"sos":1` |
+| Tắt nguồn thiết bị đeo | `# [BLE] Mat ket noi thiet bi deo, se tim lai`; bật lại thì tự nối, `# W01 vua khoi dong lai` |
+| Trạm báo động vẫn chạy | Dòng `room` mỗi 10 s xen kẽ, lệnh `setBuzzer` vẫn `"ok":1` |
+
+### Đo mất gói BLE ở 3 m và 8 m (CV43)
+
+Thiết bị đeo có lệnh `burst 500 100` (500 gói, cách 100 ms, không gửi lại). Ghi log Bridge có giờ:
+`pio device monitor -p COM3 -b 115200 -f time -f log2file`, rồi phân tích:
+
+```bash
+python tools/ble_loss.py logs/device-monitor-XXXX.log --count 500 --labels 3m-1 3m-2 3m-3 8m-1 8m-2 8m-3 --csv ble_loss.csv
+```
+
+Script tự tách từng lượt đo, in số gói gửi/nhận/mất, % mất, số lần ngắt kết nối và trung bình/min/max theo mức.
+
+Đo trực tiếp (không cần monitor), ghi CSV vào `docs/evidence/T03/`:
+
+```bash
+python tools/wearable_test.py loss --port COM3 --dist 3 --count 500    # rồi gõ "burst 500 100" trên thiết bị đeo
+python tools/wearable_test.py battery --port COM3                       # đo thời lượng pin, Ctrl+C khi thiết bị tắt
+```

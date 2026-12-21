@@ -2,7 +2,7 @@
 // CV10, CV21, CV23, CV24: nhận ESP-NOW từ trạm báo động, in mỗi gói thành MỘT DÒNG JSON trên USB serial;
 // đọc lệnh JSON từ Gateway, gửi CommandPacket xuống node, chờ ACK, gửi lại tối đa 3 lần.
 // Dòng bắt đầu bằng '#' là log gỡ lỗi, Gateway bỏ qua.
-// Còn lại cho nhánh sau: nhận BLE từ thiết bị đeo (CV31).
+// CV31: nhận BLE từ thiết bị đeo W01 (Bridge là BLE client), ACK từng gói, in dòng JSON "wearable".
 
 #include <Arduino.h>
 #if __has_include("config.h")
@@ -12,6 +12,7 @@
 #endif
 #include <cstring>
 
+#include "ble_link.h"
 #include "commands.h"
 #include "espnow_link.h"
 #include "protocol.h"
@@ -99,12 +100,14 @@ void setup() {
     Serial.println("# ESP-NOW loi, dung lai");
     while (true) delay(1000);
   }
+  bleInit();  // sau ESP-NOW: Wi-Fi và BLE dùng chung radio (coexistence)
   Serial.println("# Lenh mau: {\"to\":\"R01\",\"method\":\"setBuzzer\",\"params\":true}");
 }
 
 void loop() {
   RxItem item;
   while (espnowPoll(item)) handleRx(item);
+  bleLoop();
   readSerialLines();
   cmdTick();
   espnowPrintLogs();
