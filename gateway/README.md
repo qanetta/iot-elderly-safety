@@ -37,7 +37,8 @@ gateway/
 ├── handlers/            # mỗi loại thiết bị một file: gói từ Bridge -> telemetry CoreIOT
 │   ├── wearable.py
 │   ├── room.py
-│   └── camera.py
+│   ├── camera.py
+│   └── kitchen.py
 ├── vision/              # YOLO-pose + luật ngã
 ├── alert/               # máy trạng thái cảnh báo (chờ 30 s, mức 1, mức 2), speaker.py (loa)
 ├── web/                 # Flask: trang Giám sát (T10), templates/, static/; web/events/ là trang Sự kiện (N06)
