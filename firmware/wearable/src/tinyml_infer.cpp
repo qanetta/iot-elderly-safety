@@ -6,9 +6,9 @@
 #include "protocol.h"
 
 #if TINYML_ENABLE
-// Sau khi export thư viện từ Edge Impulse (CV18) vào firmware/wearable/lib/,
-// sửa dòng include dưới đây đúng theo tên project Edge Impulse của nhóm.
-#include <wearable_fall_inferencing.h>
+// Sau khi export thư viện từ Edge Impulse vào firmware/wearable/lib/,
+// sửa dòng include dưới đây đúng theo tên project Edge Impulse.
+#include <wearable-fall_inferencing.h>
 #endif
 
 namespace {
@@ -28,6 +28,7 @@ uint8_t mapLabelToActivity(const char* label) {
 void tinymlInit() {
 #if TINYML_ENABLE
   g_featIdx = 0;
+  run_classifier_init();
   Serial.printf("# [TinyML] San sang (window=%d mau, %d truc)\n",
                 EI_CLASSIFIER_RAW_SAMPLE_COUNT,
                 EI_CLASSIFIER_RAW_SAMPLES_PER_FRAME);

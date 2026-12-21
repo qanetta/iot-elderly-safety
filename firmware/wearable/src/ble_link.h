@@ -1,7 +1,7 @@
 #pragma once
 #include <stdint.h>
 
-// Giao tiếp BLE server trên Thiết bị đeo W01 -> Bridge (CV30, T03).
+// Giao tiếp BLE server trên Thiết bị đeo W01 -> Bridge (T03).
 // Dùng đúng UUID và struct WearablePacket / AckPacket trong firmware/common/protocol.h.
 
 void bleInit();

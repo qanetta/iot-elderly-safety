@@ -12,11 +12,23 @@
 #include "sos_button.h"
 #include "tinyml_infer.h"
 
-// Thiết bị đeo (Wearable-W01, ESP32-C3 SuperMini) – Người 1 (CV16, CV19, CV30)
+#ifndef WIFI_COLLECT_MODE
+#define WIFI_COLLECT_MODE 0
+#endif
+#ifndef WIFI_AP_MODE
+#define WIFI_AP_MODE 0
+#endif
+
+#if WIFI_COLLECT_MODE
+#include <WiFi.h>
+#include <WiFiUdp.h>
+#endif
+
+// Thiết bị đeo (Wearable-W01, ESP32-C3 SuperMini)
 
 namespace {
 constexpr uint32_t SAMPLE_PERIOD_US = 1000000UL / SAMPLE_RATE_HZ;
-constexpr uint32_t FALL_COOLDOWN_MS = 3000;
+constexpr uint32_t FALL_COOLDOWN_MS = 5000;
 constexpr uint8_t HEARTBEAT_MAX_RETRIES = 3;
 constexpr uint8_t ALERT_MAX_RETRIES = 10;
 
@@ -27,23 +39,166 @@ uint32_t g_lastImuWarnMs = 0;
 
 uint8_t g_currentActivity = ACT_WALK;
 float g_lastFallConf = 0.0f;
+bool g_streamRaw = false;
+
+#if WIFI_COLLECT_MODE
+#if WIFI_AP_MODE
+WiFiServer g_tcpServer(UDP_TARGET_PORT);
+WiFiClient g_tcpClient;
+
+void setupWifiCollect() {
+  WiFi.persistent(false);
+  WiFi.mode(WIFI_AP);
+  const bool ok = WiFi.softAP(WIFI_AP_SSID, WIFI_AP_PASSWORD, 6);
+  WiFi.setTxPower(WIFI_POWER_8_5dBm);
+  WiFi.setSleep(false);
+  g_tcpServer.begin();
+  if (ok) {
+    Serial.printf("# [WIFI-AP] Dang phat '%s' (pass='%s') IP=%s:%d\n",
+                  WIFI_AP_SSID,
+                  WIFI_AP_PASSWORD,
+                  WiFi.softAPIP().toString().c_str(),
+                  UDP_TARGET_PORT);
+  } else {
+    Serial.println("# [WIFI-AP] Loi khoi tao SoftAP!");
+  }
+}
+
+void pollWifiClient() {
+  if (!g_tcpClient || !g_tcpClient.connected()) {
+    WiFiClient next = g_tcpServer.available();
+    if (next) {
+      g_tcpClient.stop();
+      g_tcpClient = next;
+      g_tcpClient.setNoDelay(true);
+      Serial.printf("# [WIFI-AP] Laptop da ket noi (%s)\n", g_tcpClient.remoteIP().toString().c_str());
+    }
+  }
+}
+
+void sendWirelessLine(const char* text, int len) {
+  if (len <= 0) {
+    return;
+  }
+  pollWifiClient();
+  if (g_tcpClient && g_tcpClient.connected()) {
+    g_tcpClient.write(reinterpret_cast<const uint8_t*>(text), static_cast<size_t>(len));
+  }
+}
+#else
+WiFiUDP g_udp;
+IPAddress g_udpTargetIp;
+bool g_udpHostValid = false;
+uint32_t g_lastWifiWarnMs = 0;
+
+uint8_t g_lastDisconnectReason = 0;
+
+void onWifiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
+  if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+    g_lastDisconnectReason = info.wifi_sta_disconnected.reason;
+  }
+}
+
+void setupWifiCollect() {
+  WiFi.onEvent(onWifiEvent, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+  WiFi.persistent(false);
+  WiFi.mode(WIFI_STA);
+  delay(100);
+
+  const int nNet = WiFi.scanNetworks();
+  bool foundTarget = false;
+  Serial.printf("# [WIFI] Quet thay %d mang 2.4GHz:\n", nNet);
+  for (int i = 0; i < nNet; ++i) {
+    const String ssid = WiFi.SSID(i);
+    if (ssid == WIFI_SSID) {
+      foundTarget = true;
+    }
+    if (ssid == WIFI_SSID || i < 5) {
+      Serial.printf("#   - '%s' RSSI=%d dBm ch=%d enc=%d\n",
+                    ssid.c_str(),
+                    WiFi.RSSI(i),
+                    WiFi.channel(i),
+                    static_cast<int>(WiFi.encryptionType(i)));
+    }
+  }
+  if (!foundTarget) {
+    Serial.printf("# [WIFI] CANH BAO: Khong thay '%s' o bang tan 2.4GHz!\n", WIFI_SSID);
+  }
+  WiFi.scanDelete();
+
+  g_lastDisconnectReason = 0;
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  // Dat TX power va tat sleep SAU WiFi.begin() de driver ESP32-C3 ap dung dung
+  WiFi.setTxPower(WIFI_POWER_8_5dBm);
+  WiFi.setSleep(false);
+  Serial.printf("# [WIFI] Dang ket noi '%s'", WIFI_SSID);
+  const uint32_t startMs = millis();
+  while (WiFi.status() != WL_CONNECTED && (millis() - startMs) < 15000) {
+    delay(250);
+    Serial.print(".");
+  }
+  Serial.println();
+
+  g_udpHostValid = g_udpTargetIp.fromString(UDP_TARGET_HOST);
+  g_udp.begin(UDP_TARGET_PORT);
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.printf("# [WIFI] Da ket noi IP=%s -> gui UDP 50Hz toi %s:%d\n",
+                  WiFi.localIP().toString().c_str(),
+                  UDP_TARGET_HOST,
+                  UDP_TARGET_PORT);
+  } else {
+    Serial.printf("# [WIFI] Chua ket noi duoc (status=%d, reason=%u). Kiem tra mat khau/Hotspot!\n",
+                  static_cast<int>(WiFi.status()),
+                  static_cast<unsigned>(g_lastDisconnectReason));
+  }
+}
+
+void sendWirelessLine(const char* text, int len) {
+  if (len <= 0 || WiFi.status() != WL_CONNECTED) {
+    return;
+  }
+  if (g_udpHostValid) {
+    g_udp.beginPacket(g_udpTargetIp, UDP_TARGET_PORT);
+  } else {
+    g_udp.beginPacket(UDP_TARGET_HOST, UDP_TARGET_PORT);
+  }
+  g_udp.write(reinterpret_cast<const uint8_t*>(text), static_cast<size_t>(len));
+  g_udp.endPacket();
+}
+#endif
+#endif
 
 // Bộ đệm đọc lệnh thử nghiệm qua Serial khi DATA_FORWARDER_MODE == 0
 String g_serialCmdBuf;
 
 void handleSerialCommand(const String& cmd) {
   if (cmd == "help") {
-    Serial.println("# Lenh thu nghiem: status | fall | sos | walk");
+    Serial.println("# Lenh thu nghiem: status | stream | fall | sos | walk");
+    return;
+  }
+  if (cmd == "stream") {
+    g_streamRaw = !g_streamRaw;
+    Serial.printf("# [STREAM] %s xuat ax,ay,az 50Hz qua Serial\n", g_streamRaw ? "BAT" : "TAT");
     return;
   }
   if (cmd == "status") {
     float vbat = 0.0f;
     const uint8_t pct = batteryReadPercent(&vbat);
-    Serial.printf("# [STATUS] imu=%s ble=%s bat=%u%% (%.2fV) act=%u\n",
-                  imuIsReady() ? "OK" : "OFF",
+    float ax = 0.0f;
+    float ay = 0.0f;
+    float az = 0.0f;
+    const bool hasAcc = imuReadAccelG(ax, ay, az);
+    const char* sosPinState = (digitalRead(PIN_SOS) == LOW) ? "DOWN" : "UP";
+    Serial.printf("# [STATUS] imu=%s", imuIsReady() ? "OK" : "OFF");
+    if (hasAcc) {
+      Serial.printf(" acc=(%.3f,%.3f,%.3f)g", ax, ay, az);
+    }
+    Serial.printf(" ble=%s bat=%u%% (%.2fV) sos_btn=%s act=%u\n",
                   bleIsConnected() ? "CONNECTED" : "ADV",
                   pct,
                   vbat,
+                  sosPinState,
                   g_currentActivity);
     return;
   }
@@ -98,14 +253,20 @@ void setup() {
     delay(50);
   }
   delay(200);
+  const char* modeLabel = WIFI_COLLECT_MODE
+                            ? "WIFI_UDP_COLLECT"
+                            : (DATA_FORWARDER_MODE ? "DATA_FORWARDER" : "BLE_INFER");
   Serial.printf("# Wearable %s khoi dong, protocol v%d, mode=%s\n",
                 NODE_ID,
                 PROTOCOL_VERSION,
-                DATA_FORWARDER_MODE ? "DATA_FORWARDER" : "BLE_INFER");
+                modeLabel);
 
   imuInit();
 
-#if !DATA_FORWARDER_MODE
+#if WIFI_COLLECT_MODE
+  batteryInit();
+  setupWifiCollect();
+#elif !DATA_FORWARDER_MODE
   sosButtonInit();
   batteryInit();
   tinymlInit();
@@ -122,7 +283,49 @@ void loop() {
   const uint32_t nowUs = micros();
   const uint32_t nowMs = millis();
 
-#if DATA_FORWARDER_MODE
+#if WIFI_COLLECT_MODE
+  // Chế độ thu dữ liệu không dây 50 Hz qua Wi-Fi (chạy bằng pin, không cần dây usb-c)
+#if WIFI_AP_MODE
+  pollWifiClient();
+#endif
+  if (static_cast<uint32_t>(nowUs - g_lastSampleUs) >= SAMPLE_PERIOD_US) {
+    g_lastSampleUs += SAMPLE_PERIOD_US;
+    if (static_cast<uint32_t>(nowUs - g_lastSampleUs) >= SAMPLE_PERIOD_US * 4) {
+      g_lastSampleUs = nowUs;
+    }
+
+    float ax = 0.0f;
+    float ay = 0.0f;
+    float az = 0.0f;
+    if (imuReadAccelG(ax, ay, az)) {
+      char line[48];
+      const int n = snprintf(line, sizeof(line), "%.4f,%.4f,%.4f\n", ax, ay, az);
+#if WIFI_AP_MODE
+      sendWirelessLine(line, n);
+#else
+      if (WiFi.status() == WL_CONNECTED) {
+        sendWirelessLine(line, n);
+      } else if (nowMs - g_lastWifiWarnMs >= 5000) {
+        g_lastWifiWarnMs = nowMs;
+        Serial.println("# [WIFI] Mat ket noi Wi-Fi, dang cho tu ket noi lai...");
+      }
+#endif
+    } else if (nowMs - g_lastImuWarnMs >= 5000) {
+      g_lastImuWarnMs = nowMs;
+      Serial.println("# [WIFI_COLLECT] Cho ket noi MPU6050 tai I2C 0x68...");
+    }
+  }
+
+  // Gửi nhịp kiểm tra pin định kỳ mỗi 10 s (bắt đầu bằng '#' để script thu tự bỏ qua)
+  if (nowMs - g_lastHeartbeatMs >= HEARTBEAT_INTERVAL_MS) {
+    g_lastHeartbeatMs = nowMs;
+    float vbat = 0.0f;
+    const uint8_t pct = batteryReadPercent(&vbat);
+    char hb[64];
+    const int n = snprintf(hb, sizeof(hb), "# [BAT] %u%% (%.2fV)\n", pct, vbat);
+    sendWirelessLine(hb, n);
+  }
+#elif DATA_FORWARDER_MODE
   // Chế độ thu dữ liệu 50 Hz cho Edge Impulse (ax,ay,az theo đơn vị g)
   if (static_cast<uint32_t>(nowUs - g_lastSampleUs) >= SAMPLE_PERIOD_US) {
     g_lastSampleUs += SAMPLE_PERIOD_US;
@@ -164,12 +367,25 @@ void loop() {
     float ay = 0.0f;
     float az = 0.0f;
     if (imuReadAccelG(ax, ay, az)) {
+      if (g_streamRaw) {
+        Serial.printf("%.4f,%.4f,%.4f\n", ax, ay, az);
+      }
       uint8_t act = ACT_WALK;
       float fallConf = 0.0f;
       uint32_t inferUs = 0;
       if (tinymlPushSample(ax, ay, az, act, fallConf, inferUs)) {
         g_currentActivity = act;
         g_lastFallConf = fallConf;
+
+        const char* actLabel = (act == ACT_FALL) ? "fall"
+                             : (act == ACT_SIT)  ? "sit"
+                             : (act == ACT_LIE)  ? "lie"
+                                                 : "walk";
+        Serial.printf("# [TinyML] act=%s fall_conf=%.2f infer=%lu us (%.2f ms)\n",
+                      actLabel,
+                      fallConf,
+                      static_cast<unsigned long>(inferUs),
+                      static_cast<float>(inferUs) / 1000.0f);
 
         const bool isFall = (act == ACT_FALL && fallConf >= FALL_CONF_THRESHOLD);
         if (isFall && (nowMs - g_lastFallAlertMs >= FALL_COOLDOWN_MS)) {
