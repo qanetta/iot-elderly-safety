@@ -27,6 +27,16 @@ def build_packet(packet_type: str, seq: int) -> dict:
             "ok_pressed": random.choice([0, 0, 0, 1]),
         }
 
+    if packet_type == "kitchen":
+        return {
+            "type": "kitchen",
+            "node_id": "K01",
+            "seq": seq,
+            "gas_raw": random.randint(0, 4095),
+            "stove_temp": round(random.uniform(20, 250), 1),
+            "valve": random.choice([0, 1]),
+        }
+
     fall = random.choice([False, False, False, False, True])
     return {
         "type": "wearable",
@@ -44,7 +54,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", default="COM99", help="Simulator end of the virtual serial pair")
     parser.add_argument("--baud", type=int, default=115200)
-    parser.add_argument("--type", choices=["room", "wearable"], default="room")
+    parser.add_argument("--type", choices=["room", "wearable", "kitchen"], default="room")
     parser.add_argument("--interval", type=float, default=2.0, help="Seconds between packets")
     parser.add_argument("--count", type=int, default=0, help="Number of packets; 0 sends until Ctrl+C")
     args = parser.parse_args()
@@ -79,10 +89,6 @@ def main() -> None:
         print("\nStopped by user")
     finally:
         ser.close()
-
-
-if __name__ == "__main__":
-    main()
 
 
 if __name__ == "__main__":

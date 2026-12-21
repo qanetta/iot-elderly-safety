@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 
-def test_imports() -> None:
+def test_imports() -> bool:
     print("Testing imports...")
 
     try:
@@ -32,7 +32,7 @@ def test_imports() -> None:
         return False
 
     try:
-        from handlers import room, wearable, camera
+        from handlers import room, wearable, camera, kitchen
         print(f"  handlers: OK")
     except Exception as e:
         print(f"  handlers: FAILED - {e}")
@@ -46,8 +46,8 @@ def test_imports() -> None:
         return False
 
     try:
-        import alert
-        print(f"  alert: OK")
+        from alert import alert_manager
+        print(f"  alert API: OK ({type(alert_manager).__name__})")
     except Exception as e:
         print(f"  alert: FAILED - {e}")
         return False
@@ -60,8 +60,8 @@ def test_imports() -> None:
         return False
 
     try:
-        import web
-        print(f"  web: OK")
+        from web import run_web, update_device_state
+        print("  web API: OK")
     except Exception as e:
         print(f"  web: FAILED - {e}")
         return False

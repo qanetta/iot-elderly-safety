@@ -23,12 +23,18 @@ Gateway sẽ đọc packet `room` từ `COM10`, chuyển qua handler và gửi t
 python tools/fake_serial.py --port COM11 --type wearable --interval 2
 ```
 
+Để test Kitchen, dùng:
+
+```powershell
+python tools/fake_serial.py --port COM11 --type kitchen --interval 2
+```
+
 Các tùy chọn khác:
 
 ```text
 --port COM11       Cổng ở đầu simulator (mặc định COM99)
 --baud 115200      Baud rate
---type room        Loại packet: room hoặc wearable
+--type room        Loại packet: room, wearable hoặc kitchen
 --interval 2       Khoảng cách giữa các packet, tính bằng giây
 --count 10         Gửi đúng 10 packet rồi thoát; mặc định gửi đến Ctrl+C
 ```
