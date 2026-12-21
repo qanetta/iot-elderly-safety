@@ -1,28 +1,112 @@
+// Bridge (YoloUNO #1) – Người 2
+// CV10, CV21, CV23, CV24: nhận ESP-NOW từ trạm báo động, in mỗi gói thành MỘT DÒNG JSON trên USB serial;
+// đọc lệnh JSON từ Gateway, gửi CommandPacket xuống node, chờ ACK, gửi lại tối đa 3 lần.
+// Dòng bắt đầu bằng '#' là log gỡ lỗi, Gateway bỏ qua.
+// Còn lại cho nhánh sau: nhận BLE từ thiết bị đeo (CV31).
+
 #include <Arduino.h>
 #if __has_include("config.h")
 #include "config.h"
 #else
 #error "Chua co include/config.h: copy include/config.example.h thanh config.h roi dien"
 #endif
-#include "protocol.h"
-#include <WiFi.h>
+#include <cstring>
 
-// Bridge – Người 2
-// Việc cần làm (xem sổ tay, mục Quy ước kỹ thuật):
-//  1. Nhận ESP-NOW từ trạm báo động (cùng WIFI_CHANNEL), học MAC trạm từ gói đầu tiên   CV10, CV21
-//  2. Nhận BLE notify từ thiết bị đeo, gửi lại AckPacket                                CV31
-//  3. In mỗi gói thành MỘT DÒNG JSON trên Serial; dòng log gỡ lỗi bắt đầu bằng '#'
-//  4. Đọc lệnh JSON từ Serial {"to":"R01","method":"setBuzzer","params":false}
-//     rồi gửi CommandPacket qua ESP-NOW; chờ AckPacket ~300 ms, gửi lại tối đa 3 lần    CV23, CV24
+#include "commands.h"
+#include "espnow_link.h"
+#include "protocol.h"
+
+namespace {
+constexpr size_t CMD_LINE_MAX = 256;
+char g_line[CMD_LINE_MAX];
+size_t g_lineLen = 0;
+bool g_lineOverflow = false;
+
+void copyNodeId(char out[5], const char in[4]) {
+  std::memcpy(out, in, 4);
+  out[4] = '\0';
+  out[3] = '\0';  // node_id luôn 3 ký tự
+}
+
+void printRoom(const RoomPacket& p, const char* id) {
+  // temp, hum, motion, door (mở rộng F04) chưa in
+  Serial.printf("{\"type\":\"room\",\"node_id\":\"%s\",\"seq\":%lu,\"buzzer\":%u,\"ok_pressed\":%u}\n", id,
+                static_cast<unsigned long>(p.hdr.seq), p.buzzer, p.ok_pressed);
+}
+
+void handleRx(const RxItem& item) {
+  if (item.len < sizeof(PacketHeader)) return;
+  PacketHeader hdr;
+  std::memcpy(&hdr, item.data, sizeof(hdr));
+  if (hdr.version != PROTOCOL_VERSION) {
+    Serial.printf("# bo goi sai version %u (can %d)\n", hdr.version, PROTOCOL_VERSION);
+    return;
+  }
+  char id[5];
+  copyNodeId(id, hdr.node_id);
+
+  switch (hdr.type) {
+    case PKT_ROOM: {
+      if (item.len != sizeof(RoomPacket)) break;
+      RoomPacket p;
+      std::memcpy(&p, item.data, sizeof(p));
+      espnowNoteRx(id, item.mac, p.hdr.seq);
+      printRoom(p, id);
+      return;
+    }
+    case PKT_ACK: {
+      if (item.len != sizeof(AckPacket)) break;
+      AckPacket a;
+      std::memcpy(&a, item.data, sizeof(a));
+      espnowNoteRx(id, item.mac, a.hdr.seq);
+      cmdOnAck(id, a.ack_seq);
+      return;
+    }
+    default:
+      Serial.printf("# goi loai %u tu %s chua ho tro\n", hdr.type, id);
+      return;
+  }
+  Serial.printf("# goi loai %u tu %s sai kich thuoc (%u byte)\n", hdr.type, id, item.len);
+}
+
+// Đọc từng dòng lệnh từ Gateway (kết thúc bằng \n hoặc \r)
+void readSerialLines() {
+  while (Serial.available()) {
+    const char c = static_cast<char>(Serial.read());
+    if (c == '\n' || c == '\r') {
+      if (g_lineOverflow) {
+        Serial.println("# dong lenh qua dai, bo qua");
+      } else if (g_lineLen > 0 && g_line[0] != '#') {
+        g_line[g_lineLen] = '\0';
+        cmdHandleLine(g_line);
+      }
+      g_lineLen = 0;
+      g_lineOverflow = false;
+    } else if (g_lineLen < CMD_LINE_MAX - 1) {
+      g_line[g_lineLen++] = c;
+    } else {
+      g_lineOverflow = true;
+    }
+  }
+}
+}  // namespace
 
 void setup() {
   Serial.begin(SERIAL_BAUD);
   delay(1000);
-  WiFi.mode(WIFI_STA);
   Serial.printf("# Bridge %s khoi dong, protocol v%d\n", NODE_ID, PROTOCOL_VERSION);
-  Serial.printf("# MAC cua Bridge (dien vao BRIDGE_MAC cua node): %s\n", WiFi.macAddress().c_str());
+  if (!espnowInit()) {
+    Serial.println("# ESP-NOW loi, dung lai");
+    while (true) delay(1000);
+  }
+  Serial.println("# Lenh mau: {\"to\":\"R01\",\"method\":\"setBuzzer\",\"params\":true}");
 }
 
 void loop() {
-  delay(1000);
+  RxItem item;
+  while (espnowPoll(item)) handleRx(item);
+  readSerialLines();
+  cmdTick();
+  espnowPrintLogs();
+  delay(2);
 }
