@@ -4,7 +4,6 @@
 #include <WiFi.h>
 #include <esp_idf_version.h>
 #include <esp_now.h>
-#include <esp_wifi.h>
 #include <cstring>
 
 #include "config.h"
@@ -17,6 +16,8 @@ uint32_t g_lastSentMs = 0;
 // Biến đếm cập nhật trong callback (task Wi-Fi), in ra ở loop()
 volatile uint32_t g_sendFail = 0;
 volatile uint32_t g_sendFailLogged = 0;
+volatile uint32_t g_sendOk = 0;
+volatile uint32_t g_lastOkMs = 0;
 volatile uint32_t g_badPackets = 0;
 volatile uint32_t g_badPacketsLogged = 0;
 
@@ -65,16 +66,18 @@ void onSent(const esp_now_send_info_t* /*info*/, esp_now_send_status_t status) {
 void onSent(const uint8_t* /*mac*/, esp_now_send_status_t status) {
 #endif
   // SUCCESS nghĩa là Bridge đã nhận ở tầng MAC (ACK phần cứng của ESP-NOW)
-  if (status != ESP_NOW_SEND_SUCCESS) g_sendFail = g_sendFail + 1;
+  if (status == ESP_NOW_SEND_SUCCESS) {
+    g_sendOk = g_sendOk + 1;
+    g_lastOkMs = millis();
+  } else {
+    g_sendFail = g_sendFail + 1;
+  }
 }
 }  // namespace
 
 bool espnowInit() {
-  // ESP-NOW cần Wi-Fi ở chế độ STA. Bước này chưa nối router (CV11 sẽ nối, router phải cùng kênh).
-  WiFi.mode(WIFI_STA);
-  WiFi.disconnect();
-  esp_wifi_set_channel(WIFI_CHANNEL, WIFI_SECOND_CHAN_NONE);
-  Serial.printf("# MAC tram bao dong: %s, kenh %d\n", WiFi.macAddress().c_str(), WIFI_CHANNEL);
+  // Wi-Fi đã được wifiSetup() bật trước (STA nối router/hotspot, hoặc tự phát AP) ở kênh WIFI_CHANNEL
+  Serial.printf("# MAC tram bao dong: %s, kenh hien tai %d\n", WiFi.macAddress().c_str(), WiFi.channel());
   Serial.printf("# Gui toi Bridge: %02X:%02X:%02X:%02X:%02X:%02X\n", BRIDGE_MAC[0], BRIDGE_MAC[1],
                 BRIDGE_MAC[2], BRIDGE_MAC[3], BRIDGE_MAC[4], BRIDGE_MAC[5]);
 
@@ -94,7 +97,7 @@ bool espnowInit() {
 
   esp_now_peer_info_t peer = {};
   std::memcpy(peer.peer_addr, BRIDGE_MAC, 6);
-  peer.channel = WIFI_CHANNEL;
+  peer.channel = 0;  // 0 = kênh hiện tại của Wi-Fi (đã đặt bằng WIFI_CHANNEL)
   peer.ifidx = WIFI_IF_STA;
   peer.encrypt = false;
   if (esp_now_add_peer(&peer) != ESP_OK) {
@@ -143,3 +146,11 @@ void espnowPrintLogs() {
 }
 
 uint32_t espnowLastSentMs() { return g_lastSentMs; }
+
+EspnowStats espnowStats() {
+  EspnowStats st;
+  st.sentOk = g_sendOk;
+  st.sentFail = g_sendFail;
+  st.lastOkMs = g_lastOkMs;
+  return st;
+}
