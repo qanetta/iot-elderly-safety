@@ -1,0 +1,5 @@
+model,device,imgsz,frames,avg_ms,min_ms,max_ms,fps
+yolov8n-pose.pt,CPU,320,60,16.32,12.46,22.97,61.26
+yolov8n-pose.pt,CPU,640,60,35.95,23.63,52.76,27.81
+yolov8n-pose.pt,GPU:NVIDIA T600 Laptop GPU,320,60,8.56,7.23,15.43,116.85
+yolov8n-pose.pt,GPU:NVIDIA T600 Laptop GPU,640,60,8.37,7.9,11.91,119.44

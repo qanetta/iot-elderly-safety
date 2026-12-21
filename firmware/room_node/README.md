@@ -8,7 +8,10 @@ Mã điểm: **T06, T07**. Cảm biến môi trường (F04) là phần mở r�
 ## Hành vi
 
 - Nút "Tôi ổn": **tắt còi** và gửi `ok_pressed = 1` lên ngay.
-- Còi chỉ **bật** khi nhận lệnh `setBuzzer` từ Gateway (qua Bridge).
+- Còi chỉ **bật** khi nhận lệnh `setBuzzer` từ Gateway (qua Bridge). Lệnh `setLight` bật/tắt LED D13.
+  LED sáng khi còi bật hoặc đèn bật.
+- Mỗi lệnh nhận được: trả `AckPacket` ngay (Bridge chờ 300 ms), rồi gửi một gói trạng thái mới.
+  Lệnh gửi lại có cùng `seq` trong vòng 2 s thì chỉ trả ACK, không làm lại.
 - Mỗi `HEARTBEAT_MS` (10 s) gửi một gói trạng thái `RoomPacket` có `seq` tăng dần.
 - Các trường `temp`, `hum`, `motion`, `door` của `RoomPacket` tạm gửi 0 (mở rộng F04).
 
@@ -37,13 +40,26 @@ pio device monitor -p COMx -b 115200
 - Còi bíp khoảng 1 s khi cắm điện/nhấn RST là bình thường (D8 chưa được điều khiển lúc khởi động).
   Muốn bỏ: gắn điện trở 10 kΩ từ I/O buzzer lên 3.3 V.
 
+## Cấu trúc code
+
+| File | Việc |
+| --- | --- |
+| `src/main.cpp` | Vòng lặp: xử lý lệnh, nút, nhịp 10 s, lệnh thử trên serial |
+| `src/station_io.*` | Còi, LED, nút có chống dội |
+| `src/espnow_link.*` | ESP-NOW tới Bridge: gửi `RoomPacket`/`AckPacket`, nhận `CommandPacket` |
+
+Thử nhanh trên serial monitor của trạm: `1`/`0` bật/tắt còi, `s` gửi trạng thái ngay.
+Chưa nối Wi-Fi router: CV11 (Wi-Fi cùng kênh) và CV22 (webserver) làm ở nhánh sau.
+
 ## Kiểm tra
 
 | Thử | Kết quả mong đợi |
 | --- | --- |
 | Để yên 30 s | Bridge in dòng JSON `"type":"room"` mỗi 10 s, `seq` tăng đều |
 | Nhấn nút | Bridge có dòng `"ok_pressed":1` |
-| Gửi `{"to":"R01","method":"setBuzzer","params":true}` xuống Bridge | Còi kêu (hoặc LED sáng nếu `QUIET_MODE`), Bridge có `"buzzer":1` |
+| Gửi `{"to":"R01","method":"setBuzzer","params":true}` xuống Bridge | Còi kêu (hoặc LED sáng nếu `QUIET_MODE`), Bridge in `cmd_result` `"ok":1` rồi `"buzzer":1` |
+| Rút điện trạm rồi gửi lệnh | Bridge in `cmd_result` `"ok":0,"tries":3,"err":"no_ack"` |
+| Nhấn RST trạm | Bridge in `# R01 vua khoi dong lai`, `seq` đếm lại từ 1 |
 
 ## Minh chứng
 

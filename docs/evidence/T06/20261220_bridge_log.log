@@ -1,0 +1,78 @@
+# Bridge B01 khoi dong, protocol v1
+# MAC cua Bridge (dien vao BRIDGE_MAC cua tram bao dong): 10:20:BA:06:55:C0, kenh 6
+# Lenh mau: {"to":"R01","method":"setBuzzer","params":true}
+# hoc duoc node R01, MAC 10:20:BA:06:16:C8
+{"type":"room","node_id":"R01","{"type":"room","node_id":"R01","seq":56,"buzzer":1,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":57,"buzzer":1,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":58,"buzzer":1,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":59,"buzzer":1,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":60,"buzzer":1,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":61,"buzzer":1,"ok_pressed":0}
+# R01 vua khoi dong lai (seq 61 -> 1)
+{"type":"room","node_id":"R01","seq":1,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":2,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":3,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":4,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":5,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":6,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":7,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":8,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":9,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":10,"buzzer":0,"ok_pressed":1}
+{"type":"room","node_id":"R01","seq":11,"buzzer":0,"ok_pressed":1}
+{"type":"room","node_id":"R01","seq":12,"buzzer":0,"ok_pressed":1}
+{"type":"room","node_id":"R01","seq":13,"buzzer":0,"ok_pressed":0}
+{"type":"cmd_result","to":"R01","method":"setBuzzer","params":true,"ok":1,"tries":1}
+{"type":"room","node_id":"R01","seq":15,"buzzer":1,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":16,"buzzer":1,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":17,"buzzer":1,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":18,"buzzer":1,"ok_pressed":0}
+{"type":"cmd_result","to":"R01","method":"setLight","params":true,"ok":1,"tries":1}
+{"type":"room","node_id":"R01","seq":20,"buzzer":1,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":22,"buzzer":1,"ok_pressed":0}
+{"type":"cmd_result","to":"R01","method":"setLight","params":false,"ok":1,"tries":1}
+{"type":"cmd_result","to":"R01","method":"setLight","params":false,"ok":1,"tries":1}
+{"type":"room","node_id":"R01","seq":24,"buzzer":1,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":25,"buzzer":0,"ok_pressed":1}
+{"type":"room","node_id":"R01","seq":26,"buzzer":0,"ok_pressed":1}
+{"type":"room","node_id":"R01","seq":27,"buzzer":0,"ok_pressed":0}
+{"type":"cmd_result","to":"R01","method":"setBuzzer","params":true,"id":7,"ok":1,"tries":1}
+{"type":"room","node_id":"R01","seq":29,"buzzer":1,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":30,"buzzer":1,"ok_pressed":0}
+# gui ESP-NOW that bai o tang MAC (tong 1 lan)
+# gui lai lenh setBuzzer toi R01 lan 2
+# gui ESP-NOW that bai o tang MAC (tong 2 lan)
+# gui lai lenh setBuzzer toi R01 lan 3
+# gui ESP-NOW that bai o tang MAC (tong 3 lan)
+{"type":"cmd_result","to":"R01","method":"setBuzzer","params":false,"ok":0,"tries":3,"err":"no_ack"}
+# R01 vua khoi dong lai (seq 30 -> 1)
+{"type":"room","node_id":"R01","seq":1,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":2,"buzzer":0,"ok_pressed":0}
+# lenh JSON loi (InvalidInput): abc
+{"type":"room","node_id":"R01","seq":3,"buzzer":0,"ok_pressed":0}
+{"type":"cmd_result","to":"R01","method":"foo","params":true,"ok":0,"tries":0,"err":"bad_method"}
+{"type":"room","node_id":"R01","seq":4,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":5,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":6,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":7,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":8,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":9,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":10,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":11,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":12,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":13,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":14,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":15,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":16,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":17,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":18,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":19,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":20,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":21,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":22,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":23,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":24,"buzzer":0,"ok_pressed":1}
+{"type":"room","node_id":"R01","seq":25,"buzzer":0,"ok_pressed":1}
+# R01 vua khoi dong lai (seq 25 -> 1)
+{"type":"room","node_id":"R01","seq":1,"buzzer":0,"ok_pressed":0}
+{"type":"room","node_id":"R01","seq":2,"buzzer":0,"ok_pressed":0}
