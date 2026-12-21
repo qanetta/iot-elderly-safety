@@ -45,6 +45,7 @@ Các tùy chọn khác:
 
 | File | Việc | Chạy từ thư mục `gateway` |
 | --- | --- | --- |
+| `fake_fall_ack_121.py` | Giả lập tình huống ngã 155s sau đó nhấn nút Tôi ổn | `python tools/fake_fall_ack_121.py` |
 | `fake_telemetry.py` | Gửi telemetry giả trực tiếp qua MQTT cho một hoặc tất cả device; không test serial hoặc handler gateway | Xem bên dưới |
 | `test_rpc.py` | Gửi RPC test đến CoreIOT | `python tools/test_rpc.py` |
 | `test_imports.py` | Kiểm tra import các package gateway | `python tools/test_imports.py` |
