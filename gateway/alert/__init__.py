@@ -18,6 +18,7 @@ class _ActiveAlert:
 	started_at: float
 	confidence: float
 	stage: int = 0
+	reason: str = "fall"  # "fall" (ngã) hoặc "sos" (bấm nút SOS)
 
 
 class AlertManager:
@@ -35,17 +36,26 @@ class AlertManager:
 		with self._lock:
 			self._escalate_sec = max(1, int(seconds))
 
-	def trigger_fall(self, device_id: str, confidence: float = 0.0) -> None:
+	def trigger_fall(self, device_id: str, confidence: float = 0.0, reason: str = "fall") -> bool:
+		"""Mở cảnh báo cho device_id. Trả True nếu là cảnh báo MỚI (để Gateway bật còi trạm một lần)."""
 		with self._lock:
 			if device_id in self._alerts:
 				self._alerts[device_id].confidence = max(
 					self._alerts[device_id].confidence, float(confidence)
 				)
-				return
+				return False
 			self._alerts[device_id] = _ActiveAlert(
-				started_at=time.monotonic(), confidence=float(confidence)
+				started_at=time.monotonic(), confidence=float(confidence), reason=reason
 			)
-		save_event("fall", f"Fall detected by {device_id}", {"device": device_id, "confidence": confidence})
+		if reason == "sos":
+			save_event("sos", f"SOS pressed on {device_id}", {"device": device_id})
+		else:
+			save_event("fall", f"Fall detected by {device_id}", {"device": device_id, "confidence": confidence})
+		return True
+
+	def trigger_sos(self, device_id: str) -> bool:
+		"""Người dùng bấm SOS: xử lý như một cảnh báo ngã chắc chắn."""
+		return self.trigger_fall(device_id, 1.0, reason="sos")
 
 	def cancel(self, device_id: str | None = None) -> None:
 		with self._lock:
@@ -69,6 +79,7 @@ class AlertManager:
 				{
 					"device": device_id,
 					"stage": alert.stage,
+					"reason": alert.reason,
 					"confidence": alert.confidence,
 					"elapsed_sec": round(now - alert.started_at, 1),
 					"wait_ok_sec": self._wait_ok_sec,
