@@ -80,3 +80,12 @@ thiết bị (kết nối khi có gói trong 30 s gần nhất), camera đã là
 nút Bật/Tắt còi trạm và nút "Đã kiểm tra, ông/bà ổn" (đóng cảnh báo, tắt còi).
 
 Chạy thử không cần Bridge, CoreIOT: `python tools/web_demo.py` (giả lập ngã sau 15 s; thêm `--camera` để bật webcam).
+
+## Cảnh báo và khi mất mạng
+
+- **Ngã hoặc SOS** từ thiết bị đeo: Gateway mở cảnh báo (`alert_manager`) và gửi `setBuzzer true` xuống trạm `Room-R01` ngay, không chờ CoreIOT.
+  RuleChain trên CoreIOT lo phần alarm, nâng mức 30 s / 2 phút và thông báo người thân; RuleChain không gửi lệnh còi.
+- **"Tôi ổn"** trên trạm (`ok_pressed`) hoặc nút "Đã kiểm tra" trên trang Giám sát: đóng cảnh báo. Trạm tự tắt còi khi bấm nút; trang Giám sát gửi thêm `setBuzzer false`.
+- **Mất Internet / CoreIOT**: `main.py` vẫn chạy, trang Giám sát, còi và cảnh báo tại nhà vẫn hoạt động; telemetry lưu vào SQLite
+  và được gửi bù kèm đúng `ts` khi kết nối lại (kiểm tra mỗi 60 s). MQTT tự kết nối lại và báo lại các thiết bị con.
+- **RPC từ dashboard** chạy ở luồng riêng, phản hồi `{"device", "id", "data": {"ok": ..}}` theo Gateway API.
