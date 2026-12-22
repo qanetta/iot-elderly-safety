@@ -11,7 +11,7 @@
     }
   },
   "metadata": {
-    "version": 29,
+    "version": 53,
     "firstNodeIndex": 7,
     "nodes": [
       {
@@ -145,8 +145,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 556,
-          "layoutY": 580
+          "layoutX": 616,
+          "layoutY": 598
         }
       },
       {
@@ -164,8 +164,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 610,
-          "layoutY": 494
+          "layoutX": 622,
+          "layoutY": 506
         }
       },
       {
@@ -197,13 +197,13 @@
             "id": "123e4ac0-fcd2-11f1-a16f-f7ceb5b36005"
           },
           "targets": [
-            "df34c7f0-a01d-11f1-97b1-8dd8adee86ae"
+            "df3479d0-a01d-11f1-97b1-8dd8adee86ae"
           ]
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 830,
-          "layoutY": 576
+          "layoutX": 896,
+          "layoutY": 603
         }
       },
       {
@@ -219,7 +219,7 @@
             "id": "b10debc0-fcd1-11f1-a16f-f7ceb5b36005"
           },
           "targets": [
-            "df34c7f0-a01d-11f1-97b1-8dd8adee86ae"
+            "df3479d0-a01d-11f1-97b1-8dd8adee86ae"
           ]
         },
         "additionalInfo": {
@@ -244,8 +244,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 638,
-          "layoutY": 396
+          "layoutX": 629,
+          "layoutY": 402
         }
       },
       {
@@ -263,8 +263,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 1158,
-          "layoutY": 395
+          "layoutX": 1149,
+          "layoutY": 401
         }
       },
       {
@@ -294,8 +294,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 1902,
-          "layoutY": 150
+          "layoutX": 2649,
+          "layoutY": 172
         }
       },
       {
@@ -324,8 +324,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 890,
-          "layoutY": 393
+          "layoutX": 881,
+          "layoutY": 399
         }
       },
       {
@@ -337,13 +337,13 @@
         "configurationVersion": 0,
         "configuration": {
           "scriptLang": "JS",
-          "jsScript": "var newMsg = {\n    \"alert_level\": 0\n};\n\nreturn {\n    msg: newMsg,\n    metadata: metadata,\n    msgType: \"POST_ATTRIBUTES_REQUEST\"\n}",
+          "jsScript": "var newMsg = {\n    \"alert_level\": 0,\n    \"has_fall_alert\": false\n};\n\nreturn {\n    msg: newMsg,\n    metadata: metadata,\n    msgType: \"POST_ATTRIBUTES_REQUEST\"\n}",
           "tbelScript": "return {msg: msg, metadata: metadata, msgType: msgType};"
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 1462,
-          "layoutY": 399
+          "layoutX": 1453,
+          "layoutY": 405
         }
       },
       {
@@ -364,8 +364,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 1728,
-          "layoutY": 397
+          "layoutX": 1719,
+          "layoutY": 403
         }
       },
       {
@@ -374,7 +374,7 @@
         "debugSettings": {
           "failuresEnabled": false,
           "allEnabled": false,
-          "allEnabledUntil": 0
+          "allEnabledUntil": 1797924638100
         },
         "singletonMode": false,
         "queueName": null,
@@ -393,8 +393,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 1342,
-          "layoutY": 150
+          "layoutX": 2089,
+          "layoutY": 172
         }
       },
       {
@@ -415,8 +415,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 1624,
-          "layoutY": 151
+          "layoutX": 2371,
+          "layoutY": 173
         }
       },
       {
@@ -432,13 +432,13 @@
         "configurationVersion": 0,
         "configuration": {
           "scriptLang": "JS",
-          "jsScript": "var newMsg = {\n    \"alert_level\": 0,\n    \"alert_start_ts\": Date.now()\n};\n\nreturn {\n    msg: newMsg,\n    metadata: metadata,\n    msgType: \"POST_ATTRIBUTES_REQUEST\"\n}",
+          "jsScript": "var newMsg = {\n    \"alert_level\": 0,\n    \"alert_start_ts\": Date.now(),\n    \"has_fall_alert\": true\n};\n\nreturn {\n    msg: newMsg,\n    metadata: metadata,\n    msgType: \"POST_ATTRIBUTES_REQUEST\"\n}",
           "tbelScript": "return {msg: msg, metadata: metadata, msgType: msgType};"
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 2178,
-          "layoutY": 147
+          "layoutX": 2925,
+          "layoutY": 169
         }
       },
       {
@@ -463,8 +463,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 2449,
-          "layoutY": 147
+          "layoutX": 3196,
+          "layoutY": 169
         }
       },
       {
@@ -494,8 +494,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 2699,
-          "layoutY": 245
+          "layoutX": 3446,
+          "layoutY": 267
         }
       },
       {
@@ -507,13 +507,13 @@
         "configurationVersion": 0,
         "configuration": {
           "scriptLang": "JS",
-          "jsScript": "var startTs = Number(metadata.ss_alert_start_ts);\r\nvar currentLevel = Number(metadata.ss_alert_level || 0);\r\n\r\nif (!isNaN(startTs) && startTs > 0) {\r\n    var elapsedMs = Date.now() - startTs;\r\n    var computedLevel = 0;\r\n\r\n    if (elapsedMs >= 30000) {\r\n        computedLevel = 1;\r\n    }\r\n\r\n    metadata.ss_alert_level = Math.max(currentLevel, computedLevel);\r\n} else {\r\n    metadata.ss_alert_level = currentLevel;\r\n}\r\n\r\nreturn { msg: msg, metadata: metadata, msgType: msgType };\r\n",
+          "jsScript": "var startTs = Number(metadata.ss_alert_start_ts);\r\nvar currentLevel = Number(metadata.ss_alert_level || 0);\r\n\r\nif (!isNaN(startTs) && startTs > 0) {\r\n    var elapsedMs = Date.now() - startTs;\r\n    var computedLevel = 0;\r\n\r\n    if (elapsedMs >= metadata.shared_alert_wait_ok_sec*1000) {\r\n        computedLevel = 1;\r\n    }\r\n\r\n    metadata.ss_alert_level = Math.max(currentLevel, computedLevel);\r\n} else {\r\n    metadata.ss_alert_level = currentLevel;\r\n}\r\n\r\nreturn { msg: msg, metadata: metadata, msgType: msgType };\r\n",
           "tbelScript": "return {msg: msg, metadata: metadata, msgType: msgType};"
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 2148,
-          "layoutY": 240
+          "layoutX": 2895,
+          "layoutY": 262
         }
       },
       {
@@ -530,8 +530,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 2425,
-          "layoutY": 241
+          "layoutX": 3172,
+          "layoutY": 263
         }
       },
       {
@@ -552,8 +552,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 2960,
-          "layoutY": 247
+          "layoutX": 3707,
+          "layoutY": 269
         }
       },
       {
@@ -578,8 +578,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 3234,
-          "layoutY": 245
+          "layoutX": 3981,
+          "layoutY": 267
         }
       },
       {
@@ -595,13 +595,13 @@
         "configurationVersion": 0,
         "configuration": {
           "scriptLang": "JS",
-          "jsScript": "var startTs = Number(metadata.ss_alert_start_ts);\r\nvar parsedLevel = Number(metadata.ss_alert_level);\r\nvar currentLevel = !isNaN(parsedLevel) ? parsedLevel : 1;\r\n\r\nif (!isNaN(startTs) && startTs > 0) {\r\n    var elapsedMs = Date.now() - startTs;\r\n    var computedLevel = elapsedMs >= 120000 ? 2 : 1;\r\n\r\n    metadata.ss_alert_level = Math.max(currentLevel, computedLevel);\r\n} else {\r\n    metadata.ss_alert_level = currentLevel;\r\n}\r\n\r\nreturn { msg: msg, metadata: metadata, msgType: msgType };\r\n",
+          "jsScript": "var startTs = Number(metadata.ss_alert_start_ts);\r\nvar parsedLevel = Number(metadata.ss_alert_level);\r\nvar currentLevel = !isNaN(parsedLevel) ? parsedLevel : 1;\r\n\r\nif (!isNaN(startTs) && startTs > 0) {\r\n    var elapsedMs = Date.now() - startTs;\r\n    var computedLevel = elapsedMs >= metadata.shared_escalate_sec*1000 ? 2 : 1;\r\n\r\n    metadata.ss_alert_level = Math.max(currentLevel, computedLevel);\r\n} else {\r\n    metadata.ss_alert_level = currentLevel;\r\n}\r\n\r\nreturn { msg: msg, metadata: metadata, msgType: msgType };\r\n",
           "tbelScript": "return {msg: msg, metadata: metadata, msgType: msgType};"
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 1901,
-          "layoutY": 317
+          "layoutX": 2648,
+          "layoutY": 339
         }
       },
       {
@@ -631,8 +631,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 2427,
-          "layoutY": 321
+          "layoutX": 3174,
+          "layoutY": 343
         }
       },
       {
@@ -653,8 +653,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 2153,
-          "layoutY": 317
+          "layoutX": 2900,
+          "layoutY": 339
         }
       },
       {
@@ -675,8 +675,8 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 2688,
-          "layoutY": 323
+          "layoutX": 3435,
+          "layoutY": 345
         }
       },
       {
@@ -701,8 +701,155 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 2962,
-          "layoutY": 321
+          "layoutX": 3709,
+          "layoutY": 343
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.transform.TbChangeOriginatorNode",
+        "name": "change to Gateway",
+        "debugSettings": {
+          "failuresEnabled": false,
+          "allEnabled": false,
+          "allEnabledUntil": 1797924638100
+        },
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 0,
+        "configuration": {
+          "originatorSource": "ENTITY",
+          "entityType": "DEVICE",
+          "entityNamePattern": "Gateway-Home",
+          "relationsQuery": {
+            "direction": "FROM",
+            "maxLevel": 1,
+            "filters": [
+              {
+                "relationType": "Contains",
+                "entityTypes": [],
+                "negate": false
+              }
+            ],
+            "fetchLastLevelOnly": false
+          }
+        },
+        "additionalInfo": {
+          "description": "",
+          "layoutX": 1358,
+          "layoutY": 180
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.metadata.TbGetAttributesNode",
+        "name": "AddAtt",
+        "debugSettings": {
+          "failuresEnabled": false,
+          "allEnabled": false,
+          "allEnabledUntil": 1797924638100
+        },
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 1,
+        "configuration": {
+          "tellFailureIfAbsent": true,
+          "fetchTo": "METADATA",
+          "clientAttributeNames": [],
+          "sharedAttributeNames": [
+            "alert_wait_ok_sec",
+            "escalate_sec"
+          ],
+          "serverAttributeNames": [],
+          "latestTsKeyNames": [],
+          "getLatestValueWithTs": false
+        },
+        "additionalInfo": {
+          "description": "",
+          "layoutX": 1622,
+          "layoutY": 179
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.transform.TbChangeOriginatorNode",
+        "name": "changeToWearable",
+        "debugSettings": {
+          "failuresEnabled": false,
+          "allEnabled": false,
+          "allEnabledUntil": 1797924638100
+        },
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 0,
+        "configuration": {
+          "originatorSource": "ENTITY",
+          "entityType": "DEVICE",
+          "entityNamePattern": "Wearable-W01",
+          "relationsQuery": {
+            "direction": "FROM",
+            "maxLevel": 1,
+            "filters": [
+              {
+                "relationType": "Contains",
+                "entityTypes": [],
+                "negate": false
+              }
+            ],
+            "fetchLastLevelOnly": false
+          }
+        },
+        "additionalInfo": {
+          "description": "",
+          "layoutX": 1871,
+          "layoutY": 173
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.metadata.TbGetAttributesNode",
+        "name": "AddAtt",
+        "debugSettings": {
+          "failuresEnabled": false,
+          "allEnabled": false,
+          "allEnabledUntil": 0
+        },
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 1,
+        "configuration": {
+          "tellFailureIfAbsent": true,
+          "fetchTo": "METADATA",
+          "clientAttributeNames": [],
+          "sharedAttributeNames": [],
+          "serverAttributeNames": [
+            "has_fall_alert"
+          ],
+          "latestTsKeyNames": [],
+          "getLatestValueWithTs": false
+        },
+        "additionalInfo": {
+          "description": "",
+          "layoutX": 1355,
+          "layoutY": 282
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "checkHasFallAlert",
+        "debugSettings": {
+          "failuresEnabled": false,
+          "allEnabled": false,
+          "allEnabledUntil": 0
+        },
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "TBEL",
+          "jsScript": "return msg.temperature > 20;",
+          "tbelScript": "return metadata.ss_has_fall_alert == true;"
+        },
+        "additionalInfo": {
+          "description": "",
+          "layoutX": 1618,
+          "layoutY": 285
         }
       }
     ],
@@ -729,8 +876,13 @@
       },
       {
         "fromIndex": 2,
-        "toIndex": 16,
+        "toIndex": 30,
         "type": "FALL_ACTIVE"
+      },
+      {
+        "fromIndex": 2,
+        "toIndex": 33,
+        "type": "FALL_NORMAL"
       },
       {
         "fromIndex": 3,
@@ -741,6 +893,11 @@
         "fromIndex": 5,
         "toIndex": 8,
         "type": "Created"
+      },
+      {
+        "fromIndex": 6,
+        "toIndex": 11,
+        "type": "Cleared"
       },
       {
         "fromIndex": 7,
@@ -856,6 +1013,31 @@
         "fromIndex": 28,
         "toIndex": 29,
         "type": "Success"
+      },
+      {
+        "fromIndex": 30,
+        "toIndex": 31,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 31,
+        "toIndex": 32,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 32,
+        "toIndex": 16,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 33,
+        "toIndex": 34,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 34,
+        "toIndex": 30,
+        "type": "True"
       }
     ],
     "ruleChainConnections": null
