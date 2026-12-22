@@ -16,7 +16,9 @@ Hàm dự kiến:
 
 from __future__ import annotations
 
+import itertools
 import json
+import socket
 import logging
 import threading
 import time
@@ -35,8 +37,11 @@ TELEMETRY_TOPIC = "v1/gateway/telemetry"
 RPC_TOPIC = "v1/gateway/rpc"
 RPC_RESPONSE_TOPIC = "v1/gateway/rpc_response"
 ATTRIBUTES_TOPIC = "v1/devices/me/attributes"
-ATTRIBUTES_REQUEST_TOPIC = "v1/devices/me/attributes/request"
-ATTRIBUTES_RESPONSE_TOPIC = "v1/devices/me/attributes/response"
+# CoreIOT (ThingsBoard) bắt buộc có request id ở cuối topic; gửi lên topic sai thì server ngắt kết nối.
+ATTRIBUTES_REQUEST_TOPIC = "v1/devices/me/attributes/request/{}"
+ATTRIBUTES_RESPONSE_TOPIC = "v1/devices/me/attributes/response/+"
+ATTRIBUTES_RESPONSE_PREFIX = "v1/devices/me/attributes/response/"
+_request_ids = itertools.count(1)
 
 logger = logging.getLogger("coreiot")
 
@@ -70,13 +75,14 @@ class CoreIotClient:
         host: str | None = None,
         port: int | None = None,
         token: str | None = None,
-        client_id: str = "gateway-home",
+        client_id: str | None = None,
         keepalive: int = 60,
     ) -> None:
         self.host = host or COREIOT_HOST
         self.port = port or COREIOT_PORT
         self.token = token or GATEWAY_TOKEN
-        self.client_id = client_id
+        # client_id riêng cho từng máy: hai máy cùng client_id sẽ đá nhau ra liên tục.
+        self.client_id = client_id or f"gateway-home-{socket.gethostname()}"
         self.keepalive = keepalive
 
         self._client: mqtt.Client | None = None
@@ -149,7 +155,7 @@ class CoreIotClient:
             if device in self._connected_devices:
                 return
             device_type = device_type or DEFAULT_DEVICE_TYPES.get(device, "generic")
-            payload = {"device": device, "deviceType": device_type}
+            payload = {"device": device, "type": device_type}
             self._publish(client, CONNECT_TOPIC, json.dumps(payload, ensure_ascii=False))
             self._connected_devices.add(device)
 
@@ -188,10 +194,11 @@ class CoreIotClient:
         if client is None:
             return
         keys = keys or ["alert_wait_ok_sec", "escalate_sec"]
+        # CoreIOT nhận sharedKeys là CHUỖI "a,b"; gửi mảng JSON thì server báo lỗi và ngắt kết nối.
         self._publish(
             client,
-            ATTRIBUTES_REQUEST_TOPIC,
-            json.dumps({"sharedKeys": keys}, ensure_ascii=False),
+            ATTRIBUTES_REQUEST_TOPIC.format(next(_request_ids)),
+            json.dumps({"sharedKeys": ",".join(keys)}, ensure_ascii=False),
         )
 
     @property
@@ -237,7 +244,7 @@ class CoreIotClient:
             # Chạy RPC ở luồng riêng: lệnh chờ Bridge phản hồi tới vài giây,
             # không được chặn luồng mạng của paho (ping, attribute, RPC khác).
             threading.Thread(target=self._handle_rpc, args=(payload,), name="rpc", daemon=True).start()
-        elif topic in (ATTRIBUTES_TOPIC, ATTRIBUTES_RESPONSE_TOPIC):
+        elif topic == ATTRIBUTES_TOPIC or topic.startswith(ATTRIBUTES_RESPONSE_PREFIX):
             self._handle_attributes(payload)
 
     def _handle_rpc(self, payload: dict) -> None:
