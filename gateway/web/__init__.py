@@ -36,7 +36,7 @@ DEVICE_LABELS = {
 # Lệnh được phép gửi từ trang web (đi qua Bridge như RPC từ CoreIOT).
 ALLOWED_COMMANDS = {"Room-R01": {"setBuzzer", "setLight"}}
 
-CAMERA_FPS = 5          # số khung/giây gửi lên trình duyệt
+CAMERA_FPS = max(1.0, getattr(config, "WEB_CAMERA_FPS", 15))  # số khung/giây gửi lên trình duyệt (.env WEB_CAMERA_FPS)
 CAMERA_WIDTH = 640      # thu nhỏ trước khi nén JPEG
 CAMERA_STALE_SEC = 5    # quá 5 s không có khung mới thì coi camera đã dừng
 
@@ -66,7 +66,7 @@ def update_device_state(device_id: str, payload: Dict[str, Any]) -> None:
 def update_camera_frame(result: Dict[str, Any], frame: Any) -> None:
     """Callback của vision_processor: vẽ khung xương, làm mờ mặt, nén JPEG cho luồng /video.
 
-    Gọi ở luồng vision khoảng 10 lần/giây; chỉ nén CAMERA_FPS khung/giây để đỡ tốn CPU.
+    Gọi ở luồng vision mỗi khung (VISION_FPS); chỉ nén tối đa CAMERA_FPS khung/giây.
     """
     global _latest_jpeg, _latest_jpeg_at, _last_encode_at, _last_cam_state_at
     now = time.time()
@@ -227,6 +227,6 @@ def video_feed():
             if at > last_sent:
                 last_sent = at
                 yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpeg + b"\r\n"
-            time.sleep(1.0 / (CAMERA_FPS * 2))
+            time.sleep(0.01)
 
     return Response(gen(), mimetype="multipart/x-mixed-replace; boundary=frame")

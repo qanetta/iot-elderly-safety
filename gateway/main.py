@@ -78,6 +78,42 @@ def _station_buzzer(on: bool, reason: str) -> None:
     threading.Thread(target=_run, name="station-buzzer", daemon=True).start()
 
 
+def _send_alert_stage(device_id: str, stage: int) -> None:
+    """Gửi mức cảnh báo lên CoreIOT (alert_stage 0/1/2); RuleChain đổi mức hoặc xóa alarm FallAlert.
+
+    Gọi từ luồng alert hoặc luồng web; mất mạng thì lưu tạm để gửi bù như telemetry khác.
+    """
+    ts = int(time.time() * 1000)
+    values = {"alert_stage": int(stage)}
+    try:
+        send_telemetry(device_id, values, ts=ts)
+        logger.info(f"alert_stage={stage} -> CoreIOT ({device_id})")
+    except Exception as e:
+        logger.warning(f"Chua gui duoc alert_stage len CoreIOT ({e}), luu tam")
+        save_telemetry(device_id, {"ts": ts, "values": values})
+
+
+_cam_last = {"cam_fall": None, "sent_at": 0.0}
+
+
+def _on_camera_result(result: Dict[str, Any], frame: Any) -> None:
+    """Mỗi khung camera: cập nhật trang Giám sát; gửi cam_fall lên CoreIOT khi đổi hoặc mỗi 10 s (T09)."""
+    update_camera_frame(result, frame)
+    cam_fall = int(result.get("cam_fall", 0))
+    now = time.time()
+    if cam_fall == _cam_last["cam_fall"] and now - _cam_last["sent_at"] < 10:
+        return
+    if cam_fall and not _cam_last["cam_fall"]:
+        save_event("camera", "Camera phat hien nga", {"device": "Camera-C01", "cam_lying_sec": result.get("cam_lying_sec", 0)})
+    _cam_last.update(cam_fall=cam_fall, sent_at=now)
+    ts = int(now * 1000)
+    values = {"cam_fall": cam_fall, "cam_lying_sec": round(float(result.get("cam_lying_sec", 0.0)), 1)}
+    try:
+        send_telemetry("Camera-C01", values, ts=ts)
+    except Exception:
+        save_telemetry("Camera-C01", {"ts": ts, "values": values})
+
+
 def handle_rpc(device: str, method: str, params: Any) -> Any:
     """Callback RPC từ CoreIOT -> chuyển xuống Bridge qua serial."""
     logger.info(f"RPC received: device={device}, method={method}, params={params}")
@@ -208,7 +244,11 @@ def main() -> None:
     init_db()
 
     on_rpc(handle_rpc)
-    vision_processor.on_result(update_camera_frame)  # khung hinh da lam mo cho trang Giam sat (T10)
+    vision_processor.on_result(_on_camera_result)  # trang Giam sat (T10) + cam_fall len CoreIOT (T09)
+    alert_manager.on_stage(_send_alert_stage)  # muc canh bao len CoreIOT, RuleChain doi muc alarm
+    vision_processor.target_fps = config.VISION_FPS
+    vision_processor.frame_width = config.CAMERA_WIDTH
+    vision_processor.frame_height = config.CAMERA_HEIGHT
     on_shared_attributes(handle_shared_attributes)
 
     # Register callbacks before the network loop can deliver messages.

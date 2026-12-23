@@ -27,6 +27,22 @@ class AlertManager:
 		self._escalate_sec = max(1, ESCALATE_SEC)
 		self._alerts: dict[str, _ActiveAlert] = {}
 		self._lock = threading.RLock()
+		self._stage_cb = None  # callback(device_id, stage): 1 = mức 1, 2 = mức 2, 0 = đã đóng
+
+	def on_stage(self, callback) -> None:
+		"""Đăng ký hàm được gọi khi cảnh báo lên mức 1, mức 2 hoặc được đóng (mức 0).
+
+		main.py dùng để gửi telemetry alert_stage lên CoreIOT; RuleChain đổi mức alarm theo giá trị này.
+		"""
+		self._stage_cb = callback
+
+	def _notify_stage(self, device_id: str, stage: int) -> None:
+		if self._stage_cb is None:
+			return
+		try:
+			self._stage_cb(device_id, stage)
+		except Exception as e:
+			logger.error(f"Stage callback failed for {device_id}: {e}")
 
 	def set_wait_ok_sec(self, seconds: int) -> None:
 		with self._lock:
@@ -70,6 +86,7 @@ class AlertManager:
 				f"Alert acknowledged for {cancelled_device}",
 				{"device": cancelled_device},
 			)
+			self._notify_stage(cancelled_device, 0)
 
 	def active_alerts(self) -> list[dict]:
 		"""Danh sách cảnh báo đang mở, cho trang Giám sát (T10)."""
@@ -106,6 +123,7 @@ class AlertManager:
 				message = f"Alert level {stage} for {device_id}"
 				logger.warning(message)
 				save_event("alert", message, {"device": device_id, "stage": stage, "confidence": confidence})
+				self._notify_stage(device_id, stage)
 			time.sleep(0.25)
 
 
