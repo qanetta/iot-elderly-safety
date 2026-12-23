@@ -16,7 +16,10 @@ Hàm dự kiến:
 
 from __future__ import annotations
 
+import itertools
 import json
+import socket
+import logging
 import threading
 import time
 from typing import Callable
@@ -34,8 +37,13 @@ TELEMETRY_TOPIC = "v1/gateway/telemetry"
 RPC_TOPIC = "v1/gateway/rpc"
 RPC_RESPONSE_TOPIC = "v1/gateway/rpc_response"
 ATTRIBUTES_TOPIC = "v1/devices/me/attributes"
-ATTRIBUTES_REQUEST_TOPIC = "v1/devices/me/attributes/request"
-ATTRIBUTES_RESPONSE_TOPIC = "v1/devices/me/attributes/response"
+# CoreIOT (ThingsBoard) bắt buộc có request id ở cuối topic; gửi lên topic sai thì server ngắt kết nối.
+ATTRIBUTES_REQUEST_TOPIC = "v1/devices/me/attributes/request/{}"
+ATTRIBUTES_RESPONSE_TOPIC = "v1/devices/me/attributes/response/+"
+ATTRIBUTES_RESPONSE_PREFIX = "v1/devices/me/attributes/response/"
+_request_ids = itertools.count(1)
+
+logger = logging.getLogger("coreiot")
 
 GATEWAY_DEVICE = "Gateway-Home"
 
@@ -67,13 +75,14 @@ class CoreIotClient:
         host: str | None = None,
         port: int | None = None,
         token: str | None = None,
-        client_id: str = "gateway-home",
+        client_id: str | None = None,
         keepalive: int = 60,
     ) -> None:
         self.host = host or COREIOT_HOST
         self.port = port or COREIOT_PORT
         self.token = token or GATEWAY_TOKEN
-        self.client_id = client_id
+        # client_id riêng cho từng máy: hai máy cùng client_id sẽ đá nhau ra liên tục.
+        self.client_id = client_id or f"gateway-home-{socket.gethostname()}"
         self.keepalive = keepalive
 
         self._client: mqtt.Client | None = None
@@ -102,12 +111,10 @@ class CoreIotClient:
 
         self._client = client
         self._connected = False
-        try:
-            client.connect(self.host, self.port, keepalive=self.keepalive)
-            client.loop_start()
-        except Exception:
-            self._client = None
-            raise
+        # connect_async + loop_start: không chặn và không ném lỗi khi chưa có mạng;
+        # paho tự thử kết nối lại (1..12 s). Gateway vẫn chạy offline (web local, còi, lưu tạm).
+        client.connect_async(self.host, self.port, keepalive=self.keepalive)
+        client.loop_start()
 
     def disconnect(self) -> None:
         """Ngắt MQTT và dừng lặp nền."""
@@ -148,7 +155,7 @@ class CoreIotClient:
             if device in self._connected_devices:
                 return
             device_type = device_type or DEFAULT_DEVICE_TYPES.get(device, "generic")
-            payload = {"device": device, "deviceType": device_type}
+            payload = {"device": device, "type": device_type}
             self._publish(client, CONNECT_TOPIC, json.dumps(payload, ensure_ascii=False))
             self._connected_devices.add(device)
 
@@ -161,8 +168,9 @@ class CoreIotClient:
     ) -> None:
         """Gửi telemetry lên v1/gateway/telemetry, tự connect thiết bị nếu cần."""
         client = self._client
-        if client is None:
-            raise RuntimeError("Chưa kết nối MQTT: hãy gọi connect() trước send_telemetry().")
+        if client is None or not self._connected:
+            # Ném lỗi để main.py lưu tạm vào SQLite rồi gửi bù (flush_pending) khi có mạng lại.
+            raise ConnectionError("CoreIOT chua ket noi")
 
         with self._lock:
             need_connect = device not in self._connected_devices
@@ -186,10 +194,11 @@ class CoreIotClient:
         if client is None:
             return
         keys = keys or ["alert_wait_ok_sec", "escalate_sec"]
+        # CoreIOT nhận sharedKeys là CHUỖI "a,b"; gửi mảng JSON thì server báo lỗi và ngắt kết nối.
         self._publish(
             client,
-            ATTRIBUTES_REQUEST_TOPIC,
-            json.dumps({"sharedKeys": keys}, ensure_ascii=False),
+            ATTRIBUTES_REQUEST_TOPIC.format(next(_request_ids)),
+            json.dumps({"sharedKeys": ",".join(keys)}, ensure_ascii=False),
         )
 
     @property
@@ -203,13 +212,25 @@ class CoreIotClient:
     def _on_connect(self, client, userdata, flags, reason_code, properties) -> None:
         self._connected = reason_code == 0
         if not self._connected:
+            logger.error(f"Ket noi MQTT bi tu choi: {reason_code} (kiem tra GATEWAY_TOKEN)")
             return
+        logger.info(f"Da ket noi {self.host}:{self.port}")
         client.subscribe(RPC_TOPIC, qos=1)
         client.subscribe(ATTRIBUTES_TOPIC, qos=1)
         client.subscribe(ATTRIBUTES_RESPONSE_TOPIC, qos=1)
         self.get_shared_attributes()
+        # Mỗi lần (kết nối lại), báo lại thiết bị con để CoreIOT đánh dấu Active.
+        with self._lock:
+            self._connected_devices.clear()
+        for device, device_type in DEFAULT_DEVICE_TYPES.items():
+            try:
+                self.connect_device(device, device_type)
+            except Exception as e:
+                logger.warning(f"Khong bao ket noi duoc {device}: {e}")
 
     def _on_disconnect(self, client, userdata, flags, reason_code, properties) -> None:
+        if self._connected:
+            logger.warning(f"Mat ket noi MQTT ({reason_code}), dang thu lai...")
         self._connected = False
 
     def _on_message(self, client, userdata, msg: mqtt.MQTTMessage) -> None:
@@ -220,8 +241,10 @@ class CoreIotClient:
             return
 
         if topic == RPC_TOPIC:
-            self._handle_rpc(payload)
-        elif topic in (ATTRIBUTES_TOPIC, ATTRIBUTES_RESPONSE_TOPIC):
+            # Chạy RPC ở luồng riêng: lệnh chờ Bridge phản hồi tới vài giây,
+            # không được chặn luồng mạng của paho (ping, attribute, RPC khác).
+            threading.Thread(target=self._handle_rpc, args=(payload,), name="rpc", daemon=True).start()
+        elif topic == ATTRIBUTES_TOPIC or topic.startswith(ATTRIBUTES_RESPONSE_PREFIX):
             self._handle_attributes(payload)
 
     def _handle_rpc(self, payload: dict) -> None:
@@ -241,13 +264,17 @@ class CoreIotClient:
             return
         try:
             result = callback(device, method, params)
-        except Exception:
-            result = None
+        except Exception as e:
+            result = {"ok": False, "error": str(e)}
         client = self._client
         if client is None or req_id is None:
             return
-        response = {"device": device, "id": req_id, "method": method, "params": result}
-        self._publish(client, RPC_RESPONSE_TOPIC, json.dumps(response, ensure_ascii=False))
+        # Định dạng phản hồi RPC của Gateway API: {"device", "id", "data"}.
+        response = {"device": device, "id": req_id, "data": result}
+        try:
+            self._publish(client, RPC_RESPONSE_TOPIC, json.dumps(response, ensure_ascii=False))
+        except Exception as e:
+            logger.error(f"Khong gui duoc phan hoi RPC {req_id}: {e}")
 
     def _handle_attributes(self, payload: dict) -> None:
         callback = self._shared_attr_callback

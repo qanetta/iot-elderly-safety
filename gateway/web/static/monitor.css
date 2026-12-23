@@ -51,7 +51,7 @@ h2 { font-size: 18px; margin: 0 0 12px; }
 .events li:first-child { border-top: 0; }
 .events time { color: #6e6e73; min-width: 64px; font-variant-numeric: tabular-nums; }
 .tag { font-size: 12px; padding: 1px 8px; border-radius: 6px; background: #ececf0; height: fit-content; white-space: nowrap; }
-.tag.fall, .tag.alert { background: #fde8e8; color: #c41e1e; }
+.tag.fall, .tag.alert, .tag.sos { background: #fde8e8; color: #c41e1e; }
 .tag.info { background: #e3f5e8; color: #1b7a34; }
 
 footer { max-width: 1200px; margin: 16px auto 0; }

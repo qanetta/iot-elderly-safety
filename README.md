@@ -57,9 +57,9 @@ Xem [CONTRIBUTING.md](CONTRIBUTING.md): nhánh `<khối>/<việc>`, PR vào `mai
 
 | Vai | Họ tên | MSSV | GitHub | Mã điểm |
 | --- | --- | --- | --- | --- |
-| Người 1 – Thiết bị đeo & AI nhúng | Nguyễn Trung Nguyên | | [@trnguyen1402-cse](https://github.com/trnguyen1402-cse) | T03, T04, T05 |
-| Người 2 – Bridge, trạm báo động (trưởng nhóm) | Trần Minh Quang | | [@qanetta](https://github.com/qanetta) | T06, T07 |
-| Người 3 – Gateway & CoreIOT | Nguyễn Hứa Minh Phát | | [@gsgsgsfgfssfg](https://github.com/gsgsgsfgfssfg) | T08–T13, T15, N02 |
+| Người 1 – Thiết bị đeo & AI nhúng | Nguyễn Trung Nguyên | | [@trnguyen1402-cse](https://github.com/trnguyen1402-cse) | T03, T04, T05, T09 |
+| Người 2 – Bridge, trạm báo động (trưởng nhóm) | Trần Minh Quang | | [@qanetta](https://github.com/qanetta) | T06, T07, T10, N06, N02 |
+| Người 3 – Gateway & CoreIOT | Nguyễn Hứa Minh Phát | | [@gsgsgsfgfssfg](https://github.com/gsgsgsfgfssfg) | T08, T11, T12, T13, T15 |
 
 Nâng cao chính: N06 (trang Sự kiện), người phụ trách chốt sau.
 Giảng viên hướng dẫn: TS. Lê Trọng Nhân.

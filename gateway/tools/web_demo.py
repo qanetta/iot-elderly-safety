@@ -69,6 +69,9 @@ def main() -> None:
     if args.camera:
         from vision import vision_processor
         vision_processor.on_result(web.update_camera_frame)
+        import config
+        vision_processor.target_fps = config.VISION_FPS
+        vision_processor.frame_width, vision_processor.frame_height = config.CAMERA_WIDTH, config.CAMERA_HEIGHT
         threading.Thread(target=vision_processor.run, daemon=True).start()
     web.run_web()
 

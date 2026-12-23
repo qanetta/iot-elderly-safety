@@ -3,7 +3,7 @@
 
 const POLL_MS = 2000;
 const ACTIVITY = { walk: "Đi lại", sit: "Ngồi", lie: "Nằm", fall: "Ngã", stand: "Đứng", unknown: "–" };
-const EVENT_LABEL = { fall: "Ngã", alert: "Cảnh báo", info: "Đã xác nhận", error: "Lỗi", web: "Lệnh web" };
+const EVENT_LABEL = { sos: "SOS", fall: "Ngã", alert: "Cảnh báo", info: "Đã xác nhận", error: "Lỗi", web: "Lệnh web" };
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -70,7 +70,8 @@ function renderBanner(state) {
     const a = alerts.reduce((x, y) => (y.stage > x.stage ? y : x));
     const label = (state.devices.find((d) => d.id === a.device) || {}).label || a.device;
     banner.className = "banner danger";
-    title.textContent = a.stage >= 2 ? "CẢNH BÁO MỨC 2 – CẦN GỌI NGAY" : a.stage === 1 ? "CẢNH BÁO MỨC 1 – CHƯA XÁC NHẬN ỔN" : "PHÁT HIỆN NGÃ";
+    const what = a.reason === "sos" ? "ÔNG/BÀ BẤM SOS" : "PHÁT HIỆN NGÃ";
+    title.textContent = a.stage >= 2 ? `${what} – MỨC 2, CẦN GỌI NGAY` : a.stage === 1 ? `${what} – MỨC 1, CHƯA XÁC NHẬN ỔN` : what;
     sub.textContent = `${label} · ${Math.round(a.elapsed_sec)} giây trước · độ tin cậy ${Number(a.confidence).toFixed(2)}`;
     ack.hidden = false;
   } else if (wear && on((wear.values || {}).sos) && wear.online) {
@@ -95,6 +96,7 @@ let labels = {};
 function eventText(e) {
   const d = e.data || {}, who = labels[d.device] || d.device || "";
   if (e.event_type === "fall") return `${who} phát hiện ngã · độ tin cậy ${Number(d.confidence || 0).toFixed(2)}`;
+  if (e.event_type === "sos") return `${who} bấm nút SOS`;
   if (e.event_type === "alert") return `${who} chưa xác nhận ổn → cảnh báo mức ${d.stage}`;
   if (e.event_type === "info" && d.device) return `${who} đã xác nhận ổn, đóng cảnh báo`;
   return e.message;
