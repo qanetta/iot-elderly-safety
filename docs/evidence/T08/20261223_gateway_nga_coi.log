@@ -1,0 +1,41 @@
+(.venv) PS D:\iot-elderly-safety\gateway> python main.py
+2026-12-23 10:28:22,136 [INFO] gateway: Gateway khoi dong: Bridge=COM3, CoreIOT=app.coreiot.io:1883
+2026-12-23 10:28:22,140 [INFO] storage: Database initialized
+2026-12-23 10:28:22,185 [INFO] gateway: Starting serial reader loop
+2026-12-23 10:28:22,210 [INFO] gateway: Starting vision processor loop
+2026-12-23 10:28:22,217 [INFO] gateway: Starting alert manager loop
+2026-12-23 10:28:22,221 [INFO] gateway: All background threads started, launching web server
+2026-12-23 10:28:22,226 [INFO] web: Web giam sat: http://localhost:5000
+2026-12-23 10:28:22,236 [INFO] serial_bridge: Opened serial port COM3 @ 115200
+ * Serving Flask app 'web'
+ * Debug mode: off
+2026-12-23 10:28:22,393 [INFO] coreiot: Da ket noi app.coreiot.io:1883
+2026-12-23 10:28:22,526 [INFO] gateway: Shared attributes updated: {'escalate_sec': 120, 'alert_wait_ok_sec': 15}
+2026-12-23 10:28:23,271 [INFO] vision: VisionProcessor bat dau (source=1, 640x480, target_fps=15.0)
+2026-12-23 10:28:29,306 [INFO] storage: Database initialized
+2026-12-23 10:28:41,512 [INFO] serial_bridge: Sent to Bridge: {'to': 'R01', 'method': 'setBuzzer', 'params': True}
+2026-12-23 10:28:41,522 [INFO] serial_bridge: Bridge result R01.setBuzzer: ok=True
+2026-12-23 10:28:41,522 [INFO] gateway: Coi tram BAT (nga): {'ok': True, 'params': True, 'tries': 1}
+2026-12-23 10:28:46,118 [INFO] gateway: alert_stage=0 -> CoreIOT (Wearable-W01)
+2026-12-23 10:28:46,119 [INFO] serial_bridge: Sent to Bridge: {'to': 'R01', 'method': 'setBuzzer', 'params': False}
+2026-12-23 10:28:46,125 [INFO] serial_bridge: Bridge result R01.setBuzzer: ok=True
+2026-12-23 10:28:54,511 [INFO] serial_bridge: Sent to Bridge: {'to': 'R01', 'method': 'setBuzzer', 'params': True}
+2026-12-23 10:28:54,522 [INFO] serial_bridge: Bridge result R01.setBuzzer: ok=True
+2026-12-23 10:28:54,522 [INFO] gateway: Coi tram BAT (nga): {'ok': True, 'params': True, 'tries': 1}
+2026-12-23 10:29:09,704 [WARNING] alert: Alert level 1 for Wearable-W01
+2026-12-23 10:29:09,719 [INFO] gateway: alert_stage=1 -> CoreIOT (Wearable-W01)
+2026-12-23 10:29:13,552 [INFO] gateway: alert_stage=0 -> CoreIOT (Wearable-W01)
+2026-12-23 10:29:13,553 [INFO] serial_bridge: Sent to Bridge: {'to': 'R01', 'method': 'setBuzzer', 'params': False}
+2026-12-23 10:29:13,567 [INFO] serial_bridge: Bridge result R01.setBuzzer: ok=True
+2026-12-23 10:29:27,510 [INFO] serial_bridge: Sent to Bridge: {'to': 'R01', 'method': 'setBuzzer', 'params': True}
+2026-12-23 10:29:27,520 [INFO] serial_bridge: Bridge result R01.setBuzzer: ok=True
+2026-12-23 10:29:27,521 [INFO] gateway: Coi tram BAT (nga): {'ok': True, 'params': True, 'tries': 1}
+2026-12-23 10:29:37,527 [INFO] gateway: alert_stage=0 -> CoreIOT (Wearable-W01)
+2026-12-23 10:29:37,527 [INFO] serial_bridge: Sent to Bridge: {'to': 'R01', 'method': 'setBuzzer', 'params': False}
+2026-12-23 10:29:37,610 [INFO] serial_bridge: Bridge result R01.setBuzzer: ok=True
+2026-12-23 10:29:48,610 [INFO] serial_bridge: Sent to Bridge: {'to': 'R01', 'method': 'setBuzzer', 'params': True}
+2026-12-23 10:29:48,620 [INFO] serial_bridge: Bridge result R01.setBuzzer: ok=True
+2026-12-23 10:29:48,621 [INFO] gateway: Coi tram BAT (nga): {'ok': True, 'params': True, 'tries': 1}
+2026-12-23 10:29:51,714 [INFO] gateway: alert_stage=0 -> CoreIOT (Wearable-W01)
+2026-12-23 10:29:51,716 [INFO] serial_bridge: Sent to Bridge: {'to': 'R01', 'method': 'setBuzzer', 'params': False}
+2026-12-23 10:29:51,741 [INFO] serial_bridge: Bridge result R01.setBuzzer: ok=True

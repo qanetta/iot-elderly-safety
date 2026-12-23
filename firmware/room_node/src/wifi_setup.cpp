@@ -54,6 +54,8 @@ void startAp() {
   delay(100);
   WiFi.mode(WIFI_AP_STA);  // giữ STA (không nối) để ESP-NOW gửi qua giao diện STA như cũ
   WiFi.softAP(AP_SSID, AP_PASSWORD, WIFI_CHANNEL);
+  // Bật lại Wi-Fi làm mặc định bật tiết kiệm điện: phát beacon không đều, iPhone từ chối kết nối.
+  WiFi.setSleep(false);
   g_apMode = true;
   Serial.printf("# Tu phat Wi-Fi \"%s\" (mat khau %s), kenh %d. Mo web: http://%s\n", AP_SSID, AP_PASSWORD,
                 WIFI_CHANNEL, WiFi.softAPIP().toString().c_str());
